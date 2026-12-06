@@ -276,7 +276,13 @@ export function createFollowUpPanel(send, findAuthor) {
 		textSelection = { quote, answerId: answer?.id };
 		selectionAction.hidden = false;
 		selectionAction.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - selectionAction.offsetWidth - 8))}px`;
-		selectionAction.style.top = `${Math.max(8, rect.top - selectionAction.offsetHeight - 6)}px`;
+		// Below the selection like on the Zhihu page, unless the docked composer is in the way.
+		const below = rect.bottom + 6;
+		const height = selectionAction.offsetHeight;
+		const floor = dock.hidden
+			? window.innerHeight
+			: dock.getBoundingClientRect().top;
+		selectionAction.style.top = `${below + height <= floor - 8 ? below : Math.max(8, rect.top - height - 6)}px`;
 	}
 	document.addEventListener("selectionchange", updateSelection);
 	document.addEventListener("scroll", updateSelection, { passive: true });

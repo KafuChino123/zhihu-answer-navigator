@@ -73,7 +73,11 @@ function updateSelection() {
 	render();
 	if (selectedText) {
 		const rect = range.getBoundingClientRect();
-		quoteButton.style.top = `${Math.max(8, rect.top - quoteButton.offsetHeight - 6)}px`;
+		// Zhihu shows its own selection toolbar above the text, so go below it
+		// unless the viewport has no room there.
+		const below = rect.bottom + 6;
+		const height = quoteButton.offsetHeight;
+		quoteButton.style.top = `${below + height <= window.innerHeight - 8 ? below : Math.max(8, rect.top - height - 6)}px`;
 		quoteButton.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - quoteButton.offsetWidth - 8))}px`;
 	}
 }
