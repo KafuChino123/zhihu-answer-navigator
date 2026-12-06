@@ -50,15 +50,7 @@ a {
 }
 
 .link-button {
-	padding: 0;
-	background: none;
-	color: var(--blue);
 	font-size: 12px;
-}
-
-.link-button:hover {
-	background: none;
-	text-decoration: underline;
 }
 
 /* Capsule: half-round − and + ends around the current size. */

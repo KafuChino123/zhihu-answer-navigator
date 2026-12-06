@@ -51,6 +51,13 @@ let shownEntry;
 const windowId = (await chrome.windows.getCurrent()).id;
 let activeTab;
 let refreshSeq = 0;
+/**
+ * The question the panel opened on, analyzed once its page has loaded.
+ * Questions reached later wait for the reader, to spare the shared quota.
+ */
+let openedOn;
+/** A question sent for analysis that the background has not marked pending yet. */
+let starting;
 const followUp = createFollowUpPanel(
 	(entry, question, selection) =>
 		chrome.runtime.sendMessage({
@@ -86,8 +93,24 @@ async function refresh() {
 	current = id
 		? { id, answerId: parseAnswerId(url), title: cleanQuestionTitle(tab.title) }
 		: null;
+	if (openedOn === undefined) openedOn = current?.id ?? null;
+	startOnOpen(tab);
 	render();
 	return true;
+}
+
+function startOnOpen(tab) {
+	if (!openedOn) return;
+	if (current?.id !== openedOn) {
+		openedOn = null;
+		return;
+	}
+	// A page still loading may show the previous page's title.
+	if (tab.status !== "complete") return;
+	openedOn = null;
+	if (![ANALYSIS, ERROR, PENDING].some((key) => key + current.id in store)) {
+		analyze();
+	}
 }
 
 /**
@@ -101,6 +124,7 @@ async function follow() {
 /** The background worker runs the analysis, so closing the panel keeps it going. */
 function analyze() {
 	if (!current) return;
+	starting = current.id;
 	chrome.runtime.sendMessage({
 		type: "analyze",
 		question: { questionId: current.id, title: current.title },
@@ -127,20 +151,20 @@ function renderCurrent() {
 	}
 
 	const entry = store[ANALYSIS + current.id];
-	const busy = PENDING + current.id in store;
+	if (PENDING + current.id in store) starting = undefined;
+	const busy = PENDING + current.id in store || starting === current.id;
 	const error = store[ERROR + current.id];
 	questionEl.replaceChildren(
 		el("p", { className: "label" }, "当前问题"),
 		el("h2", {}, entry?.title ?? current.title ?? `问题 ${current.id}`),
 	);
-	analyzeButton.hidden = false;
-	analyzeButton.disabled = busy;
+	// Until the page loads, the tab title may still be the previous page's.
+	analyzeButton.hidden = busy || activeTab.status !== "complete";
 	analyzeButton.textContent = entry
 		? "重新分析"
 		: error
 			? "重试"
 			: "分析这道题";
-	analyzeButton.classList.toggle("secondary", Boolean(entry));
 	analyzedAtEl.textContent =
 		entry && !busy ? `分析于 ${formatTime(entry.analyzedAt)}` : "";
 	if (busy) {
@@ -351,7 +375,7 @@ chrome.tabs.onUpdated.addListener((_tabId, change, tab) => {
 	// Chrome hides the URL of pages outside host_permissions, so leaving Zhihu
 	// shows up only as a load starting.
 	if (change.url || change.status === "loading") follow();
-	else if (change.title) refresh();
+	else if (change.title || change.status === "complete") refresh();
 });
 const settingsDialog = document.getElementById("settings-dialog");
 const settingsFrame = settingsDialog.querySelector("iframe");

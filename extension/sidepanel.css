@@ -37,9 +37,18 @@ main {
 	align-items: center;
 }
 
-.analyzed-at {
+.analyzed-at,
+.actions .link-button {
 	font-size: calc(12rem / 14);
+}
+
+.analyzed-at {
 	color: var(--muted);
+}
+
+.analyzed-at:empty,
+.actions:not(:has(> :not([hidden]):not(:empty))) {
+	display: none;
 }
 
 .result {
