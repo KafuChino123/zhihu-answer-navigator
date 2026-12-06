@@ -1,6 +1,6 @@
 # 山竹 - 知乎观点导航 Zhihu Answer Navigator
 
-A Chrome side panel for Zhihu question pages. It samples up to 30 answer summaries from the Zhihu Open API, has one DeepSeek call classify the question (knowledge, recommendations, methods, experiences, explanations, evaluations, or stances), write its own calibrated judgment, and group the answers, linking every sentence back to the original answers. Results are kept per question for the browser session, so switching tabs never loses them.
+A Chrome side panel for Zhihu question pages. It samples up to 50 answer summaries from the Zhihu Open API, has one DeepSeek call classify the question (knowledge, recommendations, methods, experiences, explanations, evaluations, or stances), write its own calibrated judgment, and group the answers, linking every sentence back to the original answers. Results are kept per question for the browser session, so switching tabs never loses them.
 
 After a live analysis, open **追问** at the bottom right. Send a message to scroll down to the conversation immediately below the AI judgment. Scroll up at any point to return to the judgment. Follow-ups use the same answer excerpts and link their references to the original answers. Use **引用当前回答** to attach the original answer you are viewing, or select text in the side panel or on the Zhihu page to quote it in your next message. Each analysis keeps its conversation in the current browser session.
 

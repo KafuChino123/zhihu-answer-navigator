@@ -2,7 +2,7 @@ import { z } from "../vendor/zod.js";
 import { AppError } from "./errors.js";
 
 const MAX_EXCERPT_CHARS = 800;
-const MAX_EVIDENCE_CHARS = 30_000;
+const MAX_EVIDENCE_CHARS = 40_000;
 // Length guidance for the prompt. Validation does not enforce it: a longer
 // answer is still grounded, and rejecting it would fail the whole analysis.
 const MAX_GROUPS = 8;

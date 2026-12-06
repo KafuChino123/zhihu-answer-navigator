@@ -6,7 +6,7 @@ const ANSWERS_ENDPOINT =
 const PAGE_LIMIT = 30;
 const REQUEST_TIMEOUT_MS = 10_000;
 
-export const MAX_SAMPLE = 30;
+export const MAX_SAMPLE = 50;
 
 const EnvelopeSchema = z.object({
 	Code: z.number(),
