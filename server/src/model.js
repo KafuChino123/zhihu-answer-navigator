@@ -13,15 +13,21 @@ export function createDeepSeekClient(apiKey) {
  * Ask the configured DeepSeek model to group the evidence. One call per
  * analysis.
  * @param {OpenAI} client
- * @param {string} model
+ * @param {{ model: string, reasoningEffort: "none" | "low" | "high" | "max" }} options
+ *   `none` turns DeepSeek's thinking mode off.
  * @param {string} userMessage
  * @returns {Promise<import("./viewpoints.js").Groups>}
  */
-export async function groupViewpoints(client, model, userMessage) {
+export async function groupViewpoints(
+	client,
+	{ model, reasoningEffort },
+	userMessage,
+) {
 	let completion;
 	try {
 		completion = await client.chat.completions.create({
 			model,
+			reasoning_effort: reasoningEffort,
 			response_format: { type: "json_object" },
 			messages: [
 				{ role: "system", content: SYSTEM_PROMPT },

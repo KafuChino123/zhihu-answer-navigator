@@ -57,7 +57,7 @@ async function analyze() {
 
 	analyzeButton.disabled = true;
 	resultEl.replaceChildren();
-	setStatus("正在读取回答摘要并归纳观点，通常需要 20–60 秒……");
+	setStatus("正在读取回答摘要并归纳观点……");
 	try {
 		const result = await requestAnalysis(question);
 		if (seq === requestSeq) {

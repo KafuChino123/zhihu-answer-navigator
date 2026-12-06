@@ -12,14 +12,15 @@ cp .env.example .env   # fill in ZHIHU_ACCESS_SECRET and DEEPSEEK_API_KEY
 npm start              # http://localhost:8787
 ```
 
-| Variable               | Purpose                                                            |
-| ---------------------- | ------------------------------------------------------------------ |
-| `ZHIHU_ACCESS_SECRET`  | Zhihu Open API Access Secret (`question_discovery` quota)          |
-| `DEEPSEEK_API_KEY`     | DeepSeek API key                                                   |
-| `ANALYZE_MODEL`        | DeepSeek model, `deepseek-v4-pro` (default) or `deepseek-flash`    |
-| `PORT`                 | Backend port, default `8787`                                       |
-| `ALLOWED_QUESTION_IDS` | Comma-separated question IDs the backend accepts; unset allows any |
-| `ANALYZE_FIXTURE`      | Path to a fixture response; skips Zhihu and the model              |
+| Variable                   | Purpose                                                            |
+| -------------------------- | ------------------------------------------------------------------ |
+| `ZHIHU_ACCESS_SECRET`      | Zhihu Open API Access Secret (`question_discovery` quota)          |
+| `DEEPSEEK_API_KEY`         | DeepSeek API key                                                   |
+| `ANALYZE_MODEL`            | DeepSeek model, `deepseek-flash` (default) or `deepseek-v4-pro`    |
+| `ANALYZE_REASONING_EFFORT` | DeepSeek thinking: `none` (default, off), `low`, `high`, or `max`  |
+| `PORT`                     | Backend port, default `8787`                                       |
+| `ALLOWED_QUESTION_IDS`     | Comma-separated question IDs the backend accepts; unset allows any |
+| `ANALYZE_FIXTURE`          | Path to a fixture response; skips Zhihu and the model              |
 
 To try the UI without credentials, run `ANALYZE_FIXTURE=fixtures/demo-analysis.json npm start`. The panel labels fixture results as sample data.
 
@@ -33,7 +34,7 @@ For a backend other than `http://localhost:8787`, change `API_BASE` in `extensio
 
 ## Demo question
 
-Demo question: not chosen yet. Pick one, then set `ALLOWED_QUESTION_IDS` to its ID on the public backend.
+[年轻人还有必要买房吗？](https://www.zhihu.com/question/386853553). On a public backend, set `ALLOWED_QUESTION_IDS=386853553`.
 
 ## Development
 

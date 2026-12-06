@@ -31,7 +31,14 @@ function getAnalyzer() {
 		fetchPage: (questionId, offset) =>
 			fetchAnswerPage(secret, questionId, offset),
 		groupViewpoints: (userMessage) =>
-			groupViewpoints(client, config.ANALYZE_MODEL, userMessage),
+			groupViewpoints(
+				client,
+				{
+					model: config.ANALYZE_MODEL,
+					reasoningEffort: config.ANALYZE_REASONING_EFFORT,
+				},
+				userMessage,
+			),
 	};
 	return analyzer;
 }
@@ -41,7 +48,7 @@ serve(
 	(info) => {
 		const mode = config.ANALYZE_FIXTURE
 			? `fixture ${config.ANALYZE_FIXTURE}`
-			: `live, model ${config.ANALYZE_MODEL}`;
+			: `live, model ${config.ANALYZE_MODEL}, reasoning ${config.ANALYZE_REASONING_EFFORT}`;
 		console.log(`Listening on http://localhost:${info.port} (${mode})`);
 	},
 );

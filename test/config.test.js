@@ -11,7 +11,8 @@ test("treats blank .env values as unset and applies defaults", () => {
 	});
 	assert.equal(config.PORT, 8787);
 	assert.equal(config.DEEPSEEK_API_KEY, undefined);
-	assert.equal(config.ANALYZE_MODEL, "deepseek-v4-pro");
+	assert.equal(config.ANALYZE_MODEL, "deepseek-flash");
+	assert.equal(config.ANALYZE_REASONING_EFFORT, "none");
 	assert.equal(config.ALLOWED_QUESTION_IDS, undefined);
 });
 
@@ -21,6 +22,7 @@ test("parses provided values", () => {
 	assert.deepEqual(config.ALLOWED_QUESTION_IDS, new Set(["1", "2"]));
 });
 
-test("rejects an invalid port", () => {
+test("rejects an invalid port or reasoning effort", () => {
 	assert.throws(() => loadConfig({ PORT: "abc" }));
+	assert.throws(() => loadConfig({ ANALYZE_REASONING_EFFORT: "medium" }));
 });

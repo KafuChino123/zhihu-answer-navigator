@@ -13,7 +13,10 @@ const ConfigSchema = z.object({
 		.pipe(z.coerce.number().int().positive()),
 	ZHIHU_ACCESS_SECRET: optional,
 	DEEPSEEK_API_KEY: optional,
-	ANALYZE_MODEL: optional.transform((value) => value ?? "deepseek-v4-pro"),
+	ANALYZE_MODEL: optional.transform((value) => value ?? "deepseek-flash"),
+	ANALYZE_REASONING_EFFORT: optional
+		.transform((value) => value ?? "none")
+		.pipe(z.enum(["none", "low", "high", "max"])),
 	ALLOWED_QUESTION_IDS: optional.transform((value) =>
 		value ? new Set(value.split(",").map((id) => id.trim())) : undefined,
 	),
