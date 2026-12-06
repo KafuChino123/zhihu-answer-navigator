@@ -6,7 +6,7 @@
 		"check": "biome check .",
 		"format": "biome check --write .",
 		"test": "node --test",
-		"package": "rm -f dist/extension.zip && mkdir -p dist && cd extension && zip -qr ../dist/extension.zip .",
+		"package": "node scripts/package.js",
 		"vendor": "esbuild node_modules/zod/index.js --bundle --format=esm --minify --legal-comments=none --outfile=extension/vendor/zod.js"
 	},
 	"type": "module",

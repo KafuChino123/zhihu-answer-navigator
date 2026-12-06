@@ -7,6 +7,8 @@ import { askFollowUp, FOLLOW_UP_HISTORY } from "./core/follow-up.js";
 import { readLines } from "./core/lines.js";
 import { DEFAULT_MODEL, DEFAULT_REASONING_EFFORT } from "./core/model.js";
 import { createAnalyzer, runAnalysis } from "./core/pipeline.js";
+import { STORY_TASKS } from "./core/story.js";
+import { judgeSuitability } from "./core/suitability.js";
 import {
 	ANALYSIS,
 	ERROR,
@@ -175,6 +177,79 @@ async function streamWithOwnKey(analysis, request) {
 		analysis,
 		request,
 	);
+}
+
+/**
+ * 先别看原文: judge which answers are firsthand decision stories, with the
+ * reader's own DeepSeek key if set, otherwise on the hosted service.
+ * @param {import("./core/suitability.js").SuitabilityRequest} request
+ * @returns {Promise<import("./core/suitability.js").Judgment[]>}
+ */
+export async function judgeStories(request) {
+	const keys = await loadOwnKeys();
+	if (keys) {
+		if (!keys.deepseekApiKey) throw new Error("设置中缺少 DeepSeek API Key");
+		return judgeSuitability(
+			{
+				apiKey: keys.deepseekApiKey,
+				model: DEFAULT_MODEL,
+				reasoningEffort: DEFAULT_REASONING_EFFORT,
+			},
+			request,
+		);
+	}
+	let body;
+	try {
+		body = await postHosted("/api/suitability", request);
+	} catch (error) {
+		// A backend deployed before this feature has no such route.
+		if (/HTTP 404/.test(error.message)) {
+			throw new Error("分析服务尚未更新，暂不支持 AI 判断", { cause: error });
+		}
+		throw error;
+	}
+	const judgments = body?.judgments;
+	if (
+		!Array.isArray(judgments) ||
+		judgments.some(
+			(j) => typeof j?.answerId !== "string" || typeof j.suitable !== "boolean",
+		)
+	) {
+		throw new Error("分析服务返回的判断无法读取");
+	}
+	return judgments;
+}
+
+/**
+ * One of 先别看原文's AI steps (see core/story.js), with the reader's own
+ * DeepSeek key if set, otherwise on the hosted service.
+ * @param {keyof typeof STORY_TASKS} task
+ * @param {object} request
+ */
+export async function runStoryTask(task, request) {
+	const keys = await loadOwnKeys();
+	if (keys) {
+		if (!keys.deepseekApiKey) throw new Error("设置中缺少 DeepSeek API Key");
+		return STORY_TASKS[task].run(
+			{
+				apiKey: keys.deepseekApiKey,
+				model: DEFAULT_MODEL,
+				reasoningEffort: DEFAULT_REASONING_EFFORT,
+			},
+			request,
+		);
+	}
+	try {
+		const body = await postHosted(`/api/story/${task}`, request);
+		if (body?.result === undefined)
+			throw new Error("分析服务返回的结果无法读取");
+		return body.result;
+	} catch (error) {
+		if (/HTTP 404/.test(error.message)) {
+			throw new Error("分析服务尚未更新，暂不支持这一步", { cause: error });
+		}
+		throw error;
+	}
 }
 
 /** The hosted reply streams as one JSON event per line. */

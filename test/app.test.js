@@ -13,7 +13,13 @@ const item = (id) => ({
 
 /** @param {object | (() => Promise<object>)} analysis A result, or a function producing one per call. */
 function appWith(analysis, env = {}) {
-	const calls = { pages: [], messages: [], followUps: [] };
+	const calls = {
+		pages: [],
+		messages: [],
+		followUps: [],
+		judged: [],
+		stories: [],
+	};
 	const analyzer = {
 		fetchPage: async (questionId, offset) => {
 			calls.pages.push([questionId, offset]);
@@ -22,6 +28,21 @@ function appWith(analysis, env = {}) {
 		analyzeAnswers: async (message) => {
 			calls.messages.push(message);
 			return typeof analysis === "function" ? analysis() : analysis;
+		},
+		judgeSuitability: async (request) => {
+			calls.judged.push(request);
+			return request.answers.map(({ answerId }) => ({
+				answerId,
+				firsthand: true,
+				decision: "接工作还是读研？",
+				outcome: true,
+				suitable: true,
+				reason: "亲历，有后续",
+			}));
+		},
+		story: async (task, request) => {
+			calls.stories.push([task, request]);
+			return { task };
 		},
 		followUp: (analysis, request) => {
 			calls.followUps.push({ analysis, request });
@@ -275,4 +296,124 @@ test("ends a follow-up stream that fails midway with an error event", async () =
 		{ type: "delta", text: "追问" },
 		{ type: "error", message: "DeepSeek 连接中断，请重试。" },
 	]);
+});
+
+test("judges 先别看原文 candidates the reader's browser sent", async () => {
+	const { app, calls } = appWith(validAnalysis);
+	const response = await post(
+		app,
+		{ questionId: "123", answers: [{ answerId: "456", text: "正文" }] },
+		{ path: "/api/suitability" },
+	);
+	assert.equal(response.status, 200);
+	const { judgments } = await response.json();
+	assert.deepEqual(
+		judgments.map((j) => [j.answerId, j.suitable]),
+		[["456", true]],
+	);
+	assert.equal(calls.judged.length, 1);
+	assert.equal(calls.pages.length, 0);
+});
+
+test("rejects oversized or malformed suitability requests", async () => {
+	const { app, calls } = appWith(validAnalysis);
+	for (const body of [
+		{ questionId: "123", answers: [] },
+		{ questionId: "x", answers: [{ answerId: "1", text: "正文" }] },
+		{ questionId: "123", answers: [{ answerId: "../1", text: "正文" }] },
+		{
+			questionId: "123",
+			answers: [{ answerId: "1", text: "长".repeat(4000) }],
+		},
+		{
+			questionId: "123",
+			answers: Array.from({ length: 9 }, (_, i) => ({
+				answerId: String(i + 1),
+				text: "正文",
+			})),
+		},
+	]) {
+		const response = await post(app, body, { path: "/api/suitability" });
+		assert.equal(response.status, 400);
+	}
+	assert.equal(calls.judged.length, 0);
+});
+
+test("a demo backend judges only its allowed questions", async () => {
+	const { app, calls } = appWith(validAnalysis, {
+		ALLOWED_QUESTION_IDS: "386853553",
+	});
+	const response = await post(
+		app,
+		{ questionId: "123", answers: [{ answerId: "456", text: "正文" }] },
+		{ path: "/api/suitability" },
+	);
+	assert.equal(response.status, 403);
+	assert.equal(calls.judged.length, 0);
+});
+
+test("runs a 先别看原文 story step the reader's browser asked for", async () => {
+	const { app, calls } = appWith(validAnalysis);
+	const response = await post(
+		app,
+		{
+			questionId: "123",
+			candidates: [{ factor: "名额", question: "名额稳吗？" }],
+			questions: ["家里怎么想？"],
+		},
+		{ path: "/api/story/gap" },
+	);
+	assert.equal(response.status, 200);
+	assert.deepEqual(await response.json(), { result: { task: "gap" } });
+	assert.equal(calls.stories[0][0], "gap");
+});
+
+test("rejects unknown story steps and malformed story requests", async () => {
+	const { app, calls } = appWith(validAnalysis);
+	const unknown = await post(
+		app,
+		{ questionId: "123" },
+		{ path: "/api/story/reveal" },
+	);
+	assert.equal(unknown.status, 404);
+	for (const [task, body] of [
+		["prepare", { questionId: "123", paragraphs: [] }],
+		[
+			"prepare",
+			{
+				questionId: "123",
+				paragraphs: [{ id: "p1", text: "长".repeat(13000) }],
+			},
+		],
+		[
+			"ask",
+			{
+				questionId: "123",
+				situation: ["处境"],
+				decision: "选择？",
+				facts: [],
+				supplements: [],
+				history: [],
+				question: "问".repeat(201),
+			},
+		],
+		["gap", { questionId: "123", candidates: [], questions: [] }],
+	]) {
+		const response = await post(app, body, { path: `/api/story/${task}` });
+		assert.equal(response.status, 400, `${task} should be rejected`);
+	}
+	assert.equal(calls.stories.length, 0);
+});
+
+test("a demo backend runs story steps only for its allowed questions", async () => {
+	const { app, calls } = appWith(validAnalysis, {
+		ALLOWED_QUESTION_IDS: "386853553",
+	});
+	const response = await post(
+		app,
+		{ questionId: "123", paragraphs: [{ id: "p1", text: "正文" }] },
+		{ path: "/api/story/prepare" },
+	);
+	assert.equal(response.status, 403);
+	assert.equal(calls.stories.length, 0);
 });

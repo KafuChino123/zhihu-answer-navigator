@@ -1,11 +1,22 @@
 {
 	"manifest_version": 3,
-	"name": "知乎回答导航",
-	"description": "在知乎问题页用 AI 速览回答：给出综合判断，按问题类型整理回答，并链接到原回答。",
+	"name": "知乎观点导航——山竹",
+	"short_name": "山竹",
+	"description": "看懂同一道题里的分歧：AI 按观点整理知乎回答并链接原文；读亲历回答时可以先别看结局，自己选一次。",
 	"version": "0.1.0",
 	"minimum_chrome_version": "142",
+	"icons": {
+		"16": "icons/icon-16.png",
+		"32": "icons/icon-32.png",
+		"48": "icons/icon-48.png",
+		"128": "icons/icon-128.png"
+	},
 	"action": {
-		"default_title": "打开知乎回答导航"
+		"default_title": "打开山竹",
+		"default_icon": {
+			"16": "icons/icon-16.png",
+			"32": "icons/icon-32.png"
+		}
 	},
 	"background": {
 		"service_worker": "background.js",
@@ -25,10 +36,16 @@
 		"https://developer.zhihu.com/*",
 		"https://api.deepseek.com/*"
 	],
+	"web_accessible_resources": [
+		{
+			"resources": ["icons/icon-48.png"],
+			"matches": ["https://www.zhihu.com/*"]
+		}
+	],
 	"content_scripts": [
 		{
 			"matches": ["https://www.zhihu.com/*"],
-			"js": ["prompt.js"]
+			"js": ["prompt.js", "story-card.js", "reader.js"]
 		}
 	]
 }

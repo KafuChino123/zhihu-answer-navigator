@@ -24,10 +24,10 @@ shadow.innerHTML = `
 		font: 13px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
 	}
 </style>
-<div class="card" role="dialog" aria-label="知乎回答导航">
+<div class="card" role="dialog" aria-label="知乎观点导航——山竹">
 	<div>
 		<p>用 AI 速览这道题的回答</p>
-		<small>知乎回答导航</small>
+		<small>知乎观点导航——山竹</small>
 	</div>
 	<button class="open" type="button">打开侧边栏</button>
 	<button class="close" type="button" aria-label="关闭">×</button>
@@ -35,6 +35,8 @@ shadow.innerHTML = `
 <button class="quote" type="button" hidden>追问选中内容</button>`;
 
 let state = { question: false, panelOpen: false };
+/** The extension was reloaded; only a page refresh brings it back. */
+let stale = false;
 let dismissedUrl;
 let selectedText;
 /** The answer card the selection sits in, if any. */
@@ -42,11 +44,26 @@ let selectedAnswer;
 const card = shadow.querySelector(".card");
 const quoteButton = shadow.querySelector(".quote");
 
-const openPanel = () => chrome.runtime.sendMessage({ type: "open-panel" });
+/**
+ * After the extension is reloaded or updated, this script keeps running in
+ * open pages but can no longer reach it. Ask the reader to refresh instead of
+ * throwing "Extension context invalidated".
+ */
+function send(message) {
+	if (chrome.runtime?.id) return chrome.runtime.sendMessage(message);
+	stale = true;
+	card.querySelector("p").textContent = "插件已更新，请刷新页面";
+	card.querySelector(".open").hidden = true;
+	render();
+	return Promise.resolve(undefined);
+}
+
+const openPanel = () => send({ type: "open-panel" });
 
 function render() {
 	const show =
-		state.question && !state.panelOpen && dismissedUrl !== location.href;
+		(stale || (state.question && !state.panelOpen)) &&
+		dismissedUrl !== location.href;
 	card.hidden = !show;
 	quoteButton.hidden = !state.question || !selectedText;
 	if (!card.hidden || !quoteButton.hidden) {
@@ -83,7 +100,7 @@ function updateSelection() {
 }
 
 async function refresh() {
-	state = await chrome.runtime.sendMessage({ type: "get-state" });
+	state = (await send({ type: "get-state" })) ?? state;
 	render();
 }
 
@@ -101,7 +118,7 @@ window.addEventListener(
 quoteButton.addEventListener("pointerdown", (event) => event.preventDefault());
 quoteButton.addEventListener("click", () => {
 	if (!selectedText) return;
-	chrome.runtime.sendMessage({
+	send({
 		type: "open-panel",
 		quote: selectedText,
 		answerId: selectedAnswer?.getAttribute("name") ?? undefined,

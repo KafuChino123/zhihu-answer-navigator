@@ -46,12 +46,14 @@ export async function analyzeAnswers(options, userMessage) {
  * One complete JSON reply.
  * @param {ModelOptions} options
  * @param {Messages} messages
+ * @param {AbortSignal} [signal]
  */
-export async function completeJson(options, messages) {
-	const response = await requestCompletion(options, {
-		messages,
-		response_format: { type: "json_object" },
-	});
+export async function completeJson(options, messages, signal) {
+	const response = await requestCompletion(
+		options,
+		{ messages, response_format: { type: "json_object" } },
+		signal,
+	);
 	const completion = CompletionSchema.safeParse(
 		await response.json().catch(() => undefined),
 	);

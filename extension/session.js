@@ -12,6 +12,13 @@ export const ERROR = "error:";
 export const VIEW = "view:";
 export const FOLLOW_UP = "follow-up:";
 export const PAGE_QUOTE = "page-quote:";
+/**
+ * @type {string} 先别看原文 in a tab, followed by the tab ID (not a question ID):
+ * { sessionId, questionId, analyzedAt, groupIndex, groupTitle, phase, answers,
+ *   primaryId, supplementIds, shownPrimaryIds, skipped, error? }. Kept apart
+ * from analyses.
+ */
+export const READING = "reading:";
 
 /** Each version of a question's analysis has its own conversation and sources. */
 export const followUpKey = ({ questionId, analyzedAt }) =>
