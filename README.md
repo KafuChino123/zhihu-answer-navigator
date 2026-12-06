@@ -4,7 +4,7 @@ A Chrome side panel for Zhihu question pages. It samples up to 50 answer summari
 
 After a live analysis, open **追问** at the bottom right. Send a message to scroll down to the conversation immediately below the AI judgment. Scroll up at any point to return to the judgment. Follow-ups use the same answer excerpts and link their references to the original answers. Use **引用当前回答** to attach the original answer you are viewing, or select text in the side panel or on the Zhihu page to quote it in your next message. Each analysis keeps its conversation in the current browser session.
 
-By default a hosted backend runs the analysis, so readers need no setup. Readers can instead enter their own Zhihu Open Platform Access Secret and DeepSeek API key in the settings (the gear at the panel's top right, or **选项** in the toolbar icon's menu); the extension then calls both services directly. The keys stay in that browser's local storage. Use **设置 → 显示 → 侧栏字号** to set the side panel text size.
+By default a hosted backend runs the analysis, so readers need no setup. Readers can instead enter their own Zhihu Open Platform Access Secret and DeepSeek API key in the settings (the gear at the panel's top right, or **选项** in the toolbar icon's menu); the extension then calls both services directly. Its **重新分析** reuses the answers it last read, without another Zhihu call. The keys stay in that browser's local storage. Use **设置 → 显示 → 侧栏字号** to set the side panel text size.
 
 ## Setup
 
@@ -27,7 +27,7 @@ npm start              # http://localhost:8787
 | `ANALYZE_FIXTURE`          | Path to a fixture response; skips Zhihu and the model               |
 | `TRUST_PROXY`              | `true` behind a reverse proxy, so rate limits use `X-Forwarded-For` |
 
-The backend caches each question's answers and result for an hour and merges concurrent analyses of the same question. **重新分析** runs the model again on the cached answers, without another Zhihu call. Follow-ups then use the new result, and a failed rerun leaves the earlier result in place. When the model's reply fails validation or the connection drops, the analysis asks again, up to 5 times. Analysis and follow-up requests share a limit of 20 requests per client address every 10 minutes. A hosted follow-up uses the cached analysis and calls DeepSeek once. When that analysis expires or the backend restarts, analyze the question again to start a conversation with the new result.
+The backend caches each question's answers and result for an hour and merges concurrent analyses of the same question. **重新分析** runs the model again on the cached answers, without another Zhihu call. Follow-ups then use the new result, and a failed rerun leaves the earlier result in place. When the model's reply fails validation or the connection drops, the analysis asks again, up to 5 times, starting no new try after 2 minutes. Analysis and follow-up requests share a limit of 20 requests per client address every 10 minutes, and at most 5 of them may be **重新分析**. A hosted follow-up uses the cached analysis and calls DeepSeek once. When that analysis expires or the backend restarts, analyze the question again to start a conversation with the new result.
 
 To try the UI without credentials, run `ANALYZE_FIXTURE=fixtures/demo-analysis.json npm start`. The panel labels fixture results as sample data.
 

@@ -6,7 +6,7 @@ import { API_BASE } from "./config.js";
 import { askFollowUp, FOLLOW_UP_HISTORY } from "./core/follow-up.js";
 import { readLines } from "./core/lines.js";
 import { DEFAULT_MODEL, DEFAULT_REASONING_EFFORT } from "./core/model.js";
-import { createAnalyzer, runAnalysis } from "./core/pipeline.js";
+import { analyzeSample, createAnalyzer, runAnalysis } from "./core/pipeline.js";
 import { STORY_TASKS } from "./core/story.js";
 import { judgeSuitability } from "./core/suitability.js";
 import {
@@ -60,13 +60,10 @@ export async function analyze({ questionId, title }) {
 		try {
 			const ownKeys = await loadOwnKeys();
 			const result = ownKeys
-				? await runAnalysis(
-						createAnalyzer({
-							...ownKeys,
-							model: DEFAULT_MODEL,
-							reasoningEffort: DEFAULT_REASONING_EFFORT,
-						}),
+				? await analyzeOwn(
+						ownKeys,
 						{ questionId, questionTitle: title },
+						previous,
 					)
 				: await requestHosted(questionId, title, Boolean(previous));
 			await store.set({
@@ -85,6 +82,21 @@ export async function analyze({ questionId, title }) {
 		running.delete(questionId);
 		await store.remove(PENDING + questionId);
 	}
+}
+
+/**
+ * Analyze with the reader's own keys. Analyzing again reuses the answers the
+ * last analysis read, like the hosted backend does, so it spends no Zhihu call.
+ */
+function analyzeOwn(ownKeys, question, previous) {
+	const analyzer = createAnalyzer({
+		...ownKeys,
+		model: DEFAULT_MODEL,
+		reasoningEffort: DEFAULT_REASONING_EFFORT,
+	});
+	return previous?.result.provenance === "live"
+		? analyzeSample(analyzer, question, previous.result.answers)
+		: runAnalysis(analyzer, question);
 }
 
 /** How often a streaming reply is saved for the panel to show. */

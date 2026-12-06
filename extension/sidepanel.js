@@ -105,6 +105,10 @@ async function refresh() {
 		await chrome.sidePanel.close({ windowId });
 		return;
 	}
+	// Only the page the switch led to ends it: a render on a storage change
+	// meanwhile would show the last page's question and keep the panel open.
+	switching = false;
+	document.body.classList.remove("switching");
 	autoAnalyze(tab);
 	render();
 }
@@ -140,16 +144,20 @@ function follow() {
 /** The background worker runs the analysis, so closing the panel keeps it going. */
 function analyze() {
 	if (!current) return;
-	starting = current.id;
-	chrome.runtime.sendMessage({
-		type: "analyze",
-		question: { questionId: current.id, title: current.title },
-	});
+	const { id, title } = current;
+	starting = id;
+	chrome.runtime
+		.sendMessage({ type: "analyze", question: { questionId: id, title } })
+		.catch((error) => {
+			// The background never got the request, so nothing else reports it.
+			if (starting === id) starting = undefined;
+			chrome.storage.session.set({
+				[ERROR + id]: `分析没能开始：${error.message}`,
+			});
+		});
 }
 
 function render() {
-	switching = false;
-	document.body.classList.remove("switching");
 	renderCurrent();
 	renderHistory();
 }
