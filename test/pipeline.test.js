@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { AppError } from "../extension/core/errors.js";
-import { MAX_RETRIES, runAnalysis } from "../extension/core/pipeline.js";
+import {
+	MAX_RETRIES,
+	RETRY_WINDOW_MS,
+	runAnalysis,
+} from "../extension/core/pipeline.js";
 
 const valid = {
 	type: "stances",
@@ -74,4 +78,17 @@ test("does not retry failures another try cannot fix", async () => {
 		code: "model_auth",
 	});
 	assert.equal(analyzer.calls.attempts, 1);
+});
+
+test("starts no retry once the retry window has passed", async (t) => {
+	t.mock.timers.enable({ apis: ["Date"] });
+	const analyzer = analyzerWith(() => {
+		// Each failed attempt takes over half the window.
+		t.mock.timers.tick(RETRY_WINDOW_MS * 0.6);
+		return outOfSample;
+	});
+	await assert.rejects(runAnalysis(analyzer, { questionId: "123" }), {
+		code: "model_invalid",
+	});
+	assert.equal(analyzer.calls.attempts, 2);
 });

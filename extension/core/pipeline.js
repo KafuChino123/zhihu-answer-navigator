@@ -53,6 +53,11 @@ const RETRYABLE_CODES = new Set([
 	"model_unreachable",
 ]);
 export const MAX_RETRIES = 5;
+/**
+ * No retry starts after this long. One more attempt then still ends well
+ * within the 5 minutes Chrome lets an extension worker spend on one request.
+ */
+export const RETRY_WINDOW_MS = 2 * 60 * 1000;
 
 /**
  * @param {Analyzer} analyzer
@@ -75,8 +80,8 @@ export function fetchSample(analyzer, questionId) {
 }
 
 /**
- * Analyze an answer sample, asking the model again up to MAX_RETRIES times
- * when its reply fails in a way another try can fix. The sample is never
+ * Analyze an answer sample, asking the model again up to MAX_RETRIES times,
+ * within RETRY_WINDOW_MS, when its reply fails in a way another try can fix. The sample is never
  * fetched again, so retries cost no Zhihu quota.
  * @param {Analyzer} analyzer
  * @param {{ questionId: string, questionTitle?: string }} question
@@ -91,6 +96,7 @@ export async function analyzeSample(
 	const questionUrl = canonicalQuestionUrl(questionId);
 	const message = buildUserMessage({ questionTitle, questionUrl, evidence });
 	const sampleIds = new Set(evidence.map((record) => record.id));
+	const retryUntil = Date.now() + RETRY_WINDOW_MS;
 	for (let retry = 0; ; retry++) {
 		try {
 			const analysis = await analyzer.analyzeAnswers(message);
@@ -105,7 +111,11 @@ export async function analyzeSample(
 				answers: evidence,
 			};
 		} catch (error) {
-			if (retry === MAX_RETRIES || !RETRYABLE_CODES.has(error.code)) {
+			if (
+				retry === MAX_RETRIES ||
+				!RETRYABLE_CODES.has(error.code) ||
+				Date.now() >= retryUntil
+			) {
 				throw error;
 			}
 			console.warn(
