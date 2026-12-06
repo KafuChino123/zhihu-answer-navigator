@@ -406,12 +406,21 @@ document.addEventListener("scroll", () => {
 resultEl.addEventListener("toggle", saveView, true);
 resultEl.addEventListener("click", (event) => {
 	const link = event.target.closest("a[href]");
-	// Zhihu links replace the reader's Zhihu page; other pages, such as web
-	// search sources, and modified or middle clicks open a new tab as usual.
-	if (!link || event.button !== 0 || link.hostname !== "www.zhihu.com") return;
+	// Modified and middle clicks keep the browser's own new-tab behavior.
+	if (!link || event.button !== 0) return;
 	if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 	event.preventDefault();
-	openAnswer(link.href);
+	if (link.hostname === "www.zhihu.com" && !link.closest(".chat-web")) {
+		openAnswer(link.href);
+		return;
+	}
+	// Other pages, such as web search sources, open in a tab next to the Zhihu
+	// page without switching to it, so the panel stays on the question.
+	chrome.tabs.create({
+		url: link.href,
+		active: false,
+		index: activeTab.index + 1,
+	});
 });
 chrome.tabs.onActivated.addListener((info) => {
 	if (info.windowId === windowId) follow();

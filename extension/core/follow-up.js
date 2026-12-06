@@ -72,7 +72,7 @@ const prompt = (webSearch) =>
 			: [
 					"- 摘要里没有的信息不要编造，直接说明这次分析没有覆盖。读者关闭了联网搜索，不要提议或假装去联网。",
 				]),
-		"- 历史回复里以「联网补充：」开头的段落来自当时的网页搜索，不是知乎回答，不要为它标回答编号；那些网页本身不在资料里，需要新的网页信息时按上面的规则处理。",
+		"- 对话里系统附加的联网补充来自当时的网页搜索，不是知乎回答，也不是你写的，只用来理解读者在说什么（例如「刚才那个利率」）。不要拿它回答新的问题，也不要据此推断别的城市、时间或对象；新的事实问题照上面的规则处理。不要为它标回答编号。你自己的回复里不要写「联网补充」，也不要凭记忆写出像网页搜索结果的内容。",
 		"- answerNumber 是读者带进追问的整条回答；quote.answerNumber 是片段所在的回答，两者可能不同。",
 	].join("\n");
 
@@ -125,15 +125,21 @@ export function askFollowUp(options, analysis, request) {
 		{ role: "user", content: `本次分析资料：\n${context}` },
 		...request.turns.flatMap((turn) => [
 			{ role: "user", content: userTurn(turn) },
-			{ role: "assistant", content: historyReply(turn.reply) },
+			...(turn.reply.text
+				? [{ role: "assistant", content: turn.reply.text }]
+				: []),
+			...(turn.reply.web?.text
+				? [{ role: "system", content: webNote(turn.reply.web.text) }]
+				: []),
 		]),
 		{ role: "user", content: userTurn(request) },
 	];
 	return reply(options, messages, request);
 }
 
-const historyReply = ({ text, web }) =>
-	[text, web?.text && `联网补充：${web.text}`].filter(Boolean).join("\n\n");
+/** An earlier supplement, told apart from the model's own replies so it is never imitated. */
+const webNote = (text) =>
+	`系统在上一条回复后附加了联网补充，读者看到的内容如下（来自当时的网页搜索，不是知乎回答）：\n${text.trim()}`;
 
 /**
  * @typedef {import("./model.js").Citation} Citation

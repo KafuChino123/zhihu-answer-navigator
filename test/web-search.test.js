@@ -261,7 +261,7 @@ test("maps citation offsets from code points to the reply's text", async () => {
 	assert.equal(content.slice(down.start, down.end), "首付 15%。");
 });
 
-test("sends earlier replies back with web supplements labelled", async () => {
+test("sends earlier web supplements back as system notes, apart from the replies", async () => {
 	const turns = [
 		{
 			question: "利率呢？",
@@ -279,9 +279,22 @@ test("sends earlier replies back with web supplements labelled", async () => {
 
 	const sent = respondInTurn(() => streamed(["好的"]));
 	await collect(askFollowUp(options, analysis, { ...request, turns }));
-	const replies = sent[0].messages.filter(({ role }) => role === "assistant");
-	assert.deepEqual(
-		replies.map(({ content }) => content),
-		["联网补充：主流利率 3.05%。", "没有覆盖首付。"],
+	const history = sent[0].messages
+		.slice(2, -1)
+		.filter(({ role }) => role !== "user");
+	assert.deepEqual(history, [
+		{
+			role: "system",
+			content:
+				"系统在上一条回复后附加了联网补充，读者看到的内容如下（来自当时的网页搜索，不是知乎回答）：\n主流利率 3.05%。",
+		},
+		{ role: "assistant", content: "没有覆盖首付。" },
+	]);
+	// The model's own replies never carry the supplement's label to imitate.
+	assert.ok(
+		sent[0].messages.every(
+			({ role, content }) =>
+				role !== "assistant" || !content.includes("联网补充"),
+		),
 	);
 });
