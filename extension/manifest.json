@@ -1,11 +1,11 @@
 {
 	"manifest_version": 3,
-	"name": "知乎观点导航",
-	"description": "在知乎问题页查看回答中的主要观点，并跳转到原回答。",
+	"name": "知乎回答导航",
+	"description": "在知乎问题页用 AI 速览回答：给出综合判断，按问题类型整理回答，并链接到原回答。",
 	"version": "0.1.0",
 	"minimum_chrome_version": "142",
 	"action": {
-		"default_title": "在知乎问题页打开观点导航"
+		"default_title": "打开知乎回答导航"
 	},
 	"background": {
 		"service_worker": "background.js",

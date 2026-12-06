@@ -1,10 +1,12 @@
 /** Layout vocabulary for each analysis type the backend returns. */
 const TYPES = {
-	viewpoints: { label: "观点分歧", unit: "个观点", heading: "各方观点" },
+	knowledge: { label: "知识解答", unit: "个方面", heading: "分项解答" },
 	recommendations: { label: "推荐清单", unit: "项推荐", heading: "推荐对象" },
 	methods: { label: "方法建议", unit: "种方法", heading: "具体方法" },
 	experiences: { label: "亲历体验", unit: "类体验", heading: "典型体验" },
 	explanations: { label: "原因解释", unit: "种解释", heading: "主要解释" },
+	evaluations: { label: "评价分析", unit: "个角度", heading: "评价角度" },
+	stances: { label: "立场分歧", unit: "种立场", heading: "不同立场" },
 };
 
 const CERTAINTY_LABELS = {

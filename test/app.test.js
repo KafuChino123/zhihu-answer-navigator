@@ -33,7 +33,7 @@ const post = (app, body) =>
 	});
 
 const validAnalysis = {
-	type: "viewpoints",
+	type: "stances",
 	certainty: "leaning",
 	judgment: [{ text: "判断", sourceAnswerIds: ["1"] }],
 	groups: [
@@ -65,7 +65,7 @@ test("returns the analysis with server-side source records", async () => {
 	const body = await response.json();
 	assert.equal(body.provenance, "live");
 	assert.equal(body.analyzedCount, 2);
-	assert.equal(body.type, "viewpoints");
+	assert.equal(body.type, "stances");
 	assert.equal(body.certainty, "leaning");
 	assert.deepEqual(body.judgment, validAnalysis.judgment);
 	assert.deepEqual(body.groups, validAnalysis.groups);

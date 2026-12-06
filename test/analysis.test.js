@@ -16,7 +16,7 @@ const group = (overrides = {}) => ({
 });
 
 const analysis = (overrides = {}) => ({
-	type: "viewpoints",
+	type: "stances",
 	certainty: "leaning",
 	judgment: [
 		{ text: "更倾向于……", sourceAnswerIds: [] },
@@ -114,14 +114,14 @@ test("rejects blank, non-JSON, or misshaped replies", () => {
 		"   ",
 		"{not json",
 		JSON.stringify({ type: "debates", certainty, judgment, groups }),
-		JSON.stringify({ type: "viewpoints", certainty: "sure", judgment, groups }),
+		JSON.stringify({ type: "stances", certainty: "sure", judgment, groups }),
 		JSON.stringify({
-			type: "viewpoints",
+			type: "stances",
 			certainty,
 			judgment: ["一句话"],
 			groups,
 		}),
-		JSON.stringify({ type: "viewpoints", judgment, groups }),
+		JSON.stringify({ type: "stances", judgment, groups }),
 	]) {
 		assert.throws(
 			() => parseAnalysis(content),

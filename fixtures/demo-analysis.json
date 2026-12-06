@@ -3,7 +3,7 @@
 	"questionId": "0",
 	"questionUrl": "https://www.zhihu.com/question/0",
 	"analyzedCount": 8,
-	"type": "viewpoints",
+	"type": "stances",
 	"certainty": "depends",
 	"judgment": [
 		{
@@ -24,11 +24,11 @@
 			"title": "先租房，保留流动性",
 			"points": [
 				{
-					"text": "这类回答认为，工作城市尚未确定时，租房能避免被房贷绑定。",
+					"text": "【示例】工作城市尚未确定时，租房能避免被房贷绑定。",
 					"sourceAnswerIds": ["1", "2"]
 				},
 				{
-					"text": "也有回答提到，把首付用于提升技能或储蓄应急金更稳妥。",
+					"text": "【示例】所以与其凑首付，不如先提升技能、存够应急金。",
 					"sourceAnswerIds": ["3"]
 				}
 			],
@@ -38,11 +38,11 @@
 			"title": "尽早买房，锁定居住成本",
 			"points": [
 				{
-					"text": "这类回答认为，长期租金累计可观，买房能让居住成本可预期。",
+					"text": "【示例】长期租金累计可观，买房能让居住成本变得可预期。",
 					"sourceAnswerIds": ["4", "5"]
 				},
 				{
-					"text": "有回答强调，子女入学等现实需求使买房更有必要。",
+					"text": "【示例】而且子女入学等现实需求，往往离不开一套房。",
 					"sourceAnswerIds": ["5"]
 				}
 			],
@@ -52,7 +52,7 @@
 			"title": "取决于所在城市的租售比",
 			"points": [
 				{
-					"text": "这类回答建议先比较当地租金与房价的比例，再做决定。",
+					"text": "【示例】先比较当地租金与房价的比例，租金回报率越低，租房越划算。",
 					"sourceAnswerIds": ["6", "7"]
 				}
 			],

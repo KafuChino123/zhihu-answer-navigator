@@ -11,7 +11,6 @@ const statusEl = document.getElementById("status");
 const resultEl = document.getElementById("result");
 const historyEl = document.getElementById("history");
 const historyList = document.getElementById("history-list");
-const autoOpenInput = document.getElementById("auto-open");
 
 /**
  * Completed analyses by question ID, mirrored from chrome.storage.session so
@@ -79,6 +78,10 @@ async function requestAnalysis({ id, title }) {
 			body?.error?.message ?? `分析服务返回错误（HTTP ${response.status}）。`,
 		);
 	}
+	// A backend started before the extension was updated returns an older shape.
+	if (!Array.isArray(body?.judgment) || !body.certainty) {
+		throw new Error("分析服务版本过旧，请重启后端（npm start）后重试。");
+	}
 	return body;
 }
 
@@ -117,7 +120,7 @@ function renderCurrent() {
 	analyzedAtEl.textContent =
 		entry && !busy ? `分析于 ${formatTime(entry.analyzedAt)}` : "";
 	if (busy) {
-		setStatus("正在读取回答摘要并归纳……切换标签页不会中断分析。");
+		setStatus("正在读取回答摘要并分析……");
 	} else {
 		setStatus(error, true);
 	}
@@ -220,11 +223,6 @@ chrome.storage.session.onChanged.addListener((changes) => {
 	render();
 });
 analyzeButton.addEventListener("click", analyze);
-autoOpenInput.checked =
-	(await chrome.storage.local.get("autoOpen")).autoOpen === true;
-autoOpenInput.addEventListener("change", () =>
-	chrome.storage.local.set({ autoOpen: autoOpenInput.checked }),
-);
 chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
 	if (tabId === ownTab.id && (change.url || change.title)) showTab(tab);
 });
