@@ -1,69 +1,65 @@
 import { API_BASE } from "./config.js";
 import { cleanQuestionTitle, parseQuestionId } from "./question.js";
+import { el, renderAnalysis, typeLabel } from "./render.js";
+
+const STORAGE_PREFIX = "analysis:";
 
 const questionEl = document.getElementById("question");
 const analyzeButton = document.getElementById("analyze");
+const analyzedAtEl = document.getElementById("analyzed-at");
 const statusEl = document.getElementById("status");
 const resultEl = document.getElementById("result");
+const historyEl = document.getElementById("history");
+const historyList = document.getElementById("history-list");
 
-/** @type {{ kind: "none" } | { kind: "question", id: string, title?: string }} */
-let current = { kind: "none" };
-let requestSeq = 0;
+/**
+ * Completed analyses by question ID, mirrored from chrome.storage.session so
+ * they survive tab switches and panel reloads until the browser closes.
+ * @type {Map<string, { questionId: string, title?: string, analyzedAt: number, result: object }>}
+ */
+const analyses = new Map();
+/** Questions this panel is analyzing right now: ID → title. */
+const pending = new Map();
+/** The last failure per question, until it is analyzed again. */
+const errors = new Map();
 
-async function readActiveQuestion() {
-	const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-	const id = parseQuestionId(tab?.url);
-	return id
-		? { kind: "question", id, title: cleanQuestionTitle(tab.title) }
-		: { kind: "none" };
-}
+/** @type {{ id: string, title?: string } | null} */
+let current = null;
+let shownEntry;
+let refreshSeq = 0;
 
 async function refresh() {
-	const next = await readActiveQuestion();
-	if (next.kind !== current.kind || next.id !== current.id) {
-		requestSeq++;
-		resultEl.replaceChildren();
-		setStatus();
-		analyzeButton.disabled = false;
-	}
-	current = next;
-	renderQuestion();
-}
-
-function renderQuestion() {
-	if (current.kind === "none") {
-		questionEl.replaceChildren(
-			el("p", { className: "hint" }, "请在当前标签页打开一个知乎问题页面。"),
-		);
-		analyzeButton.hidden = true;
-		return;
-	}
-	questionEl.replaceChildren(
-		el("p", { className: "label" }, "当前问题"),
-		el("h2", {}, current.title ?? `问题 ${current.id}`),
-	);
-	analyzeButton.hidden = false;
+	const seq = ++refreshSeq;
+	const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+	if (seq !== refreshSeq) return;
+	const id = parseQuestionId(tab?.url);
+	current = id ? { id, title: cleanQuestionTitle(tab.title) } : null;
+	render();
 }
 
 async function analyze() {
-	await refresh();
-	if (current.kind !== "question") return;
+	if (!current || pending.has(current.id)) return;
 	const question = current;
-	const seq = ++requestSeq;
-
-	analyzeButton.disabled = true;
-	resultEl.replaceChildren();
-	setStatus("正在读取回答摘要并归纳观点……");
+	pending.set(question.id, question.title);
+	errors.delete(question.id);
+	render();
 	try {
 		const result = await requestAnalysis(question);
-		if (seq === requestSeq) {
-			setStatus();
-			renderResult(result);
-		}
+		const entry = {
+			questionId: question.id,
+			title: question.title,
+			analyzedAt: Date.now(),
+			result,
+		};
+		await chrome.storage.session.set({
+			[STORAGE_PREFIX + question.id]: entry,
+		});
+		analyses.set(question.id, entry);
 	} catch (error) {
-		if (seq === requestSeq) setStatus(error.message, true);
+		errors.set(question.id, error.message);
 	} finally {
-		if (seq === requestSeq) analyzeButton.disabled = false;
+		pending.delete(question.id);
+		render();
 	}
 }
 
@@ -87,106 +83,109 @@ async function requestAnalysis({ id, title }) {
 	return body;
 }
 
-function renderResult({ provenance, analyzedCount, groups, answers }) {
-	const indexById = new Map(answers.map((answer, i) => [answer.id, i + 1]));
-	const answerById = new Map(answers.map((answer) => [answer.id, answer]));
-	const assigned = new Set(groups.flatMap((group) => group.answerIds));
-	const unassigned = answers.filter((answer) => !assigned.has(answer.id));
+function render() {
+	renderCurrent();
+	renderHistory();
+}
 
-	const sourceLink = (id) =>
-		el(
-			"a",
-			{
-				className: "cite",
-				href: answerById.get(id).url,
-				target: "_blank",
-				rel: "noopener",
-				title: "查看原回答",
-			},
-			`#${indexById.get(id)}`,
+function renderCurrent() {
+	if (!current) {
+		questionEl.replaceChildren(
+			el("p", { className: "hint" }, "请在当前标签页打开一个知乎问题页面。"),
 		);
+		analyzeButton.hidden = true;
+		analyzedAtEl.textContent = "";
+		setStatus();
+		showEntry(undefined);
+		return;
+	}
 
-	const answerList = (ids) =>
-		el(
-			"ol",
-			{ className: "answers" },
-			...ids.map((id) => {
-				const answer = answerById.get(id);
-				return el(
-					"li",
-					{},
-					el("span", { className: "index" }, `#${indexById.get(id)}`),
-					el("p", { className: "excerpt" }, answer.excerpt),
-					el(
-						"a",
-						{ href: answer.url, target: "_blank", rel: "noopener" },
-						"查看原回答",
-					),
-				);
-			}),
+	const entry = analyses.get(current.id);
+	const busy = pending.has(current.id);
+	const error = errors.get(current.id);
+	questionEl.replaceChildren(
+		el("p", { className: "label" }, "当前问题"),
+		el("h2", {}, current.title ?? entry?.title ?? `问题 ${current.id}`),
+	);
+	analyzeButton.hidden = false;
+	analyzeButton.disabled = busy;
+	analyzeButton.textContent = entry
+		? "重新分析"
+		: error
+			? "重试"
+			: "分析这道题";
+	analyzeButton.classList.toggle("secondary", Boolean(entry));
+	analyzedAtEl.textContent =
+		entry && !busy ? `分析于 ${formatTime(entry.analyzedAt)}` : "";
+	if (busy) {
+		setStatus("正在读取回答摘要并归纳……切换标签页不会中断分析。");
+	} else {
+		setStatus(error, true);
+	}
+	showEntry(entry);
+	resultEl.classList.toggle("stale", busy);
+}
+
+/** Rebuild the result only when it changes, so open sections stay open. */
+function showEntry(entry) {
+	if (entry === shownEntry) return;
+	shownEntry = entry;
+	resultEl.replaceChildren(...(entry ? renderAnalysis(entry.result) : []));
+}
+
+function renderHistory() {
+	const ids = new Set([...pending.keys(), ...analyses.keys()]);
+	ids.delete(current?.id);
+	const items = [...ids]
+		.map((id) => ({ id, entry: analyses.get(id), busy: pending.has(id) }))
+		.sort(
+			(a, b) =>
+				b.busy - a.busy ||
+				(b.entry?.analyzedAt ?? 0) - (a.entry?.analyzedAt ?? 0),
 		);
-
-	const groupSection = (title, count, ...body) =>
-		el(
-			"details",
-			{ className: "group" },
+	historyEl.hidden = items.length === 0;
+	historyList.replaceChildren(
+		...items.map(({ id, entry, busy }) =>
 			el(
-				"summary",
+				"li",
 				{},
-				el("span", { className: "group-title" }, title),
-				el("span", { className: "count" }, `${count} 条回答`),
-			),
-			...body,
-		);
-
-	resultEl.replaceChildren(
-		...(provenance === "fixture"
-			? [
-					el(
-						"p",
-						{ className: "fixture" },
-						"示例数据：以下内容是本地测试样例，不是真实的知乎回答，链接不可用。",
-					),
-				]
-			: []),
-		el(
-			"p",
-			{ className: "meta" },
-			`基于 ${analyzedCount} 条回答摘要 · ${groups.length} 个观点`,
-		),
-		...groups.map((group) =>
-			groupSection(
-				group.title,
-				group.answerIds.length,
 				el(
-					"ul",
-					{ className: "points" },
-					...group.points.map((point) =>
-						el(
-							"li",
-							{},
-							el("span", {}, point.text),
-							el(
-								"span",
-								{ className: "cites" },
-								...point.sourceAnswerIds.map(sourceLink),
-							),
-						),
+					"button",
+					{
+						type: "button",
+						className: "history-item",
+						onclick: () => openQuestion(id),
+					},
+					el(
+						"span",
+						{ className: "history-title" },
+						entry?.title ?? pending.get(id) ?? `问题 ${id}`,
+					),
+					el(
+						"span",
+						{ className: "history-meta" },
+						busy
+							? "分析中……"
+							: `${typeLabel(entry.result.type)} · ${formatTime(entry.analyzedAt)}`,
 					),
 				),
-				answerList(group.answerIds),
 			),
 		),
-		...(unassigned.length > 0
-			? [
-					groupSection(
-						"未归入观点的回答",
-						unassigned.length,
-						answerList(unassigned.map((answer) => answer.id)),
-					),
-				]
-			: []),
 	);
+}
+
+/** Focus a tab already showing the question, or open one. */
+async function openQuestion(id) {
+	const tabs = await chrome.tabs.query({
+		url: `https://www.zhihu.com/question/${id}*`,
+	});
+	const tab = tabs.find((candidate) => parseQuestionId(candidate.url) === id);
+	if (!tab) {
+		await chrome.tabs.create({ url: `https://www.zhihu.com/question/${id}` });
+		return;
+	}
+	await chrome.tabs.update(tab.id, { active: true });
+	await chrome.windows.update(tab.windowId, { focused: true });
 }
 
 function setStatus(message, isError = false) {
@@ -195,13 +194,26 @@ function setStatus(message, isError = false) {
 	statusEl.classList.toggle("error", isError);
 }
 
-/** Create an element; children are always inserted as text, never HTML. */
-function el(tag, props, ...children) {
-	const node = Object.assign(document.createElement(tag), props);
-	node.append(...children);
-	return node;
-}
+const formatTime = (time) =>
+	new Date(time).toLocaleTimeString("zh-CN", {
+		hour: "2-digit",
+		minute: "2-digit",
+	});
 
+for (const [key, entry] of Object.entries(
+	await chrome.storage.session.get(null),
+)) {
+	if (key.startsWith(STORAGE_PREFIX)) analyses.set(entry.questionId, entry);
+}
+chrome.storage.session.onChanged.addListener((changes) => {
+	for (const [key, { newValue }] of Object.entries(changes)) {
+		if (!key.startsWith(STORAGE_PREFIX)) continue;
+		const id = key.slice(STORAGE_PREFIX.length);
+		if (newValue) analyses.set(id, newValue);
+		else analyses.delete(id);
+	}
+	render();
+});
 analyzeButton.addEventListener("click", analyze);
 chrome.tabs.onActivated.addListener(refresh);
 chrome.tabs.onUpdated.addListener((_tabId, change, tab) => {

@@ -13,9 +13,16 @@
 		</header>
 		<main>
 			<section id="question" class="question"></section>
-			<button id="analyze" type="button" hidden>分析这道题</button>
+			<div class="actions">
+				<button id="analyze" type="button" hidden>分析这道题</button>
+				<span id="analyzed-at" class="analyzed-at"></span>
+			</div>
 			<p id="status" class="status" role="status" hidden></p>
 			<section id="result" class="result" aria-live="polite"></section>
+			<section id="history" class="history" hidden>
+				<h2 class="section-title">本次浏览分析过的问题</h2>
+				<ul id="history-list"></ul>
+			</section>
 		</main>
 	</body>
 </html>

@@ -1,0 +1,168 @@
+/** Layout vocabulary for each analysis type the backend returns. */
+const TYPES = {
+	viewpoints: { label: "观点分歧", unit: "个观点", heading: "各方观点" },
+	recommendations: { label: "推荐清单", unit: "项推荐", heading: "推荐对象" },
+	methods: { label: "方法建议", unit: "种方法", heading: "具体方法" },
+	experiences: { label: "亲历体验", unit: "类体验", heading: "典型体验" },
+	explanations: { label: "原因解释", unit: "种解释", heading: "主要解释" },
+};
+
+const MAX_INLINE_CITES = 6;
+
+export const typeLabel = (type) => TYPES[type].label;
+
+/**
+ * Build the result view: overall summary first, then one card per group.
+ * @returns {Node[]}
+ */
+export function renderAnalysis({
+	provenance,
+	analyzedCount,
+	type,
+	summary,
+	groups,
+	answers,
+}) {
+	const vocab = TYPES[type];
+	const ranked = type === "recommendations";
+	const indexById = new Map(answers.map((answer, i) => [answer.id, i + 1]));
+	const answerById = new Map(answers.map((answer) => [answer.id, answer]));
+	const assigned = new Set(groups.flatMap((group) => group.answerIds));
+	const unassigned = answers.filter((answer) => !assigned.has(answer.id));
+
+	const cites = (ids) => {
+		const shown = ids.slice(0, MAX_INLINE_CITES).map((id) =>
+			el(
+				"a",
+				{
+					className: "cite",
+					href: answerById.get(id).url,
+					target: "_blank",
+					rel: "noopener",
+					title: "查看原回答",
+				},
+				`#${indexById.get(id)}`,
+			),
+		);
+		const rest = ids.length - shown.length;
+		return el(
+			"span",
+			{ className: "cites" },
+			...shown,
+			...(rest > 0
+				? [el("span", { className: "more" }, `等 ${ids.length} 条`)]
+				: []),
+		);
+	};
+
+	const answerList = (ids) =>
+		el(
+			"ol",
+			{ className: "answers" },
+			...ids.map((id) => {
+				const answer = answerById.get(id);
+				return el(
+					"li",
+					{},
+					el("span", { className: "index" }, `#${indexById.get(id)}`),
+					el("p", { className: "excerpt" }, answer.excerpt),
+					el(
+						"a",
+						{ href: answer.url, target: "_blank", rel: "noopener" },
+						"查看原回答",
+					),
+				);
+			}),
+		);
+
+	const groupCard = (group, i) => {
+		const n = group.answerIds.length;
+		return el(
+			"article",
+			{ className: "group" },
+			el(
+				"header",
+				{},
+				...(ranked ? [el("span", { className: "rank" }, String(i + 1))] : []),
+				el("h3", {}, group.title),
+				el(
+					"span",
+					{ className: "count" },
+					`${n} 条回答${ranked ? "推荐" : ""}`,
+				),
+			),
+			shareBar(n / analyzedCount),
+			el(
+				"ul",
+				{ className: "points" },
+				...group.points.map((point) =>
+					el("li", {}, point.text, cites(point.sourceAnswerIds)),
+				),
+			),
+			el(
+				"details",
+				{},
+				el("summary", {}, `查看这 ${n} 条回答`),
+				answerList(group.answerIds),
+			),
+		);
+	};
+
+	return [
+		...(provenance === "fixture"
+			? [
+					el(
+						"p",
+						{ className: "fixture" },
+						"示例数据：以下内容是本地测试样例，不是真实的知乎回答，链接不可用。",
+					),
+				]
+			: []),
+		el(
+			"section",
+			{ className: "overview" },
+			el(
+				"div",
+				{ className: "overview-head" },
+				el("span", { className: "type" }, vocab.label),
+				el(
+					"span",
+					{ className: "meta" },
+					`基于 ${analyzedCount} 条回答摘要 · ${groups.length} ${vocab.unit}`,
+				),
+			),
+			el(
+				"ul",
+				{ className: "summary" },
+				...summary.map((sentence) =>
+					el("li", {}, sentence.text, cites(sentence.sourceAnswerIds)),
+				),
+			),
+		),
+		el("h2", { className: "section-title" }, vocab.heading),
+		...groups.map(groupCard),
+		...(unassigned.length > 0
+			? [
+					el(
+						"details",
+						{ className: "unassigned" },
+						el("summary", {}, `未归入的回答（${unassigned.length}）`),
+						answerList(unassigned.map((answer) => answer.id)),
+					),
+				]
+			: []),
+	];
+}
+
+function shareBar(fraction) {
+	const fill = el("span");
+	fill.style.width = `${Math.round(fraction * 100)}%`;
+	return el("span", { className: "share", title: "占分析回答的比例" }, fill);
+}
+
+/** Create an element; children are always inserted as text, never HTML. */
+export function el(tag, props = {}, ...children) {
+	const node = Object.assign(document.createElement(tag), props);
+	node.append(...children);
+	return node;
+}

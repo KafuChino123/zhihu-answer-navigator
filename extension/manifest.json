@@ -13,6 +13,6 @@
 	"side_panel": {
 		"default_path": "sidepanel.html"
 	},
-	"permissions": ["sidePanel"],
+	"permissions": ["sidePanel", "storage"],
 	"host_permissions": ["https://www.zhihu.com/*", "http://localhost:8787/*"]
 }
