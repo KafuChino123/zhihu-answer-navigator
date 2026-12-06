@@ -14,7 +14,8 @@ export const VIEW = "view:";
  * @type {string} The question's conversation, kept through reanalysis:
  * { turns, answers, pending?, failed? }. Each turn names the analysis it was
  * answered against (analyzedAt); answers holds those analyses' answer lists,
- * by analyzedAt, so earlier replies keep linking the answers they cited.
+ * by analyzedAt, so earlier turns' answer numbers can be mapped into the
+ * current analysis.
  */
 export const FOLLOW_UP = "follow-up:";
 export const PAGE_QUOTE = "page-quote:";

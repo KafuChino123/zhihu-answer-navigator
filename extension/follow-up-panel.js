@@ -1,6 +1,6 @@
 import { MAX_FOLLOW_UP_LENGTH, MAX_QUOTE_LENGTH } from "./core/follow-up.js";
 import { scrollWithRebound } from "./panel-scroll.js";
-import { el, renderCitations } from "./render.js";
+import { el, renderCitations, renderStaleCitations } from "./render.js";
 import { parseReply, placeWebCitations } from "./reply-text.js";
 import { followUpKey } from "./session.js";
 
@@ -266,7 +266,8 @@ export function createFollowUpPanel(send, findAuthor) {
 		const element =
 			node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
 		const paragraph = element?.closest(
-			"#result :is(.excerpt, .points, .judgment, .chat-reply p)",
+			// Web supplements are not the reply: their text is never quoted as its own.
+			"#result :is(.excerpt, .points, .judgment, .chat-reply > p)",
 		);
 		if (!paragraph?.contains(range.endContainer)) return;
 		const origin = paragraph
@@ -369,7 +370,7 @@ export function createFollowUpPanel(send, findAuthor) {
 									part.map((n) => cited[n - 1].id),
 									cited,
 								)
-							: staleCitations(part),
+							: renderStaleCitations(part),
 				),
 			),
 		);
@@ -385,17 +386,6 @@ export function createFollowUpPanel(send, findAuthor) {
 			...(web ? [webView(web, streaming)] : []),
 		);
 	}
-
-	/** Numbers from before a reanalysis, kept for reading but no longer opening answers. */
-	const staleCitations = (numbers) =>
-		el(
-			"sup",
-			{
-				className: "cites is-stale",
-				title: "重新分析之前的回答编号，不再链接到回答",
-			},
-			numbers.join(","),
-		);
 
 	/** A web page link; web pages don't change with a reanalysis. */
 	const pageLink = ({ url, title }, label) =>
