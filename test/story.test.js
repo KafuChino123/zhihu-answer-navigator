@@ -7,6 +7,7 @@ import {
 	findGap,
 	MAX_STORY_CHARS,
 	parseStory,
+	storyExamples,
 } from "../extension/core/story.js";
 
 const realFetch = globalThis.fetch;
@@ -97,6 +98,33 @@ test("parseStory refuses an outcome not tied to the answer", () => {
 		/没有对应到原文/,
 	);
 	assert.throws(() => parseStory("不是 JSON", paragraphs), /无法解析/);
+});
+
+test("parseStory keeps short example questions that are not gaps", () => {
+	const story = parseStory(
+		JSON.stringify({
+			...reply,
+			examples: [
+				"导师怎么说？",
+				"调剂名额 有多大把握？",
+				"导师怎么说？",
+				"这是一个远远超过二十四个字的问题，读者不会想看这么长的例子吧？",
+				"浙江的工作做什么？",
+				"家里支持吗？",
+			],
+		}),
+		paragraphs,
+	);
+	assert.deepEqual(story.preview.examples, [
+		"导师怎么说？",
+		"浙江的工作做什么？",
+		"家里支持吗？",
+	]);
+	assert.deepEqual(
+		parseStory(JSON.stringify(reply), paragraphs).preview.examples,
+		[],
+	);
+	assert.deepEqual(storyExamples([" 一个？ "], []), ["一个？"]);
 });
 
 test("parseStory forgets an option number out of range", () => {

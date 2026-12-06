@@ -129,6 +129,11 @@ a.tag:hover { border-color: var(--blue); color: var(--blue); }
 	font: inherit; font-size: 14px; color: inherit;
 }
 .composer input:disabled { color: var(--mute); }
+.take {
+	display: none; flex: none; padding: 0 6px; border: 1px solid var(--line); border-radius: 4px;
+	background: var(--bg-2); color: var(--mute); font: 500 11px/18px -apple-system, "Helvetica Neue", Arial, sans-serif;
+}
+.composer:focus-within input:placeholder-shown + .take { display: block; }
 .send {
 	flex: none; display: grid; place-items: center; width: 34px; height: 34px;
 	border: 0; border-radius: 50%; background: var(--blue); color: #fff;
@@ -454,6 +459,11 @@ button.quote:hover { text-decoration: underline; text-decoration-color: var(--bl
 
 		function questions() {
 			const sending = Boolean(view.asking);
+			// A question from this answer that the reader has not asked yet.
+			const asked = new Set(view.qa.map((turn) => turn.question.trim()));
+			const example = (view.preview.examples ?? []).find(
+				(question) => !asked.has(question),
+			);
 			const send = () => {
 				const question = ui.draft.trim();
 				if (!question || sending) return;
@@ -514,13 +524,34 @@ button.quote:hover { text-decoration: underline; text-decoration-color: var(--bl
 						maxLength: 200,
 						placeholder: sending
 							? "正在回答上一个问题……"
-							: "例如：家里的经济情况怎样？",
+							: example
+								? `例如：${example}`
+								: view.qa.length > 0
+									? "还想弄清楚什么？"
+									: "例如：家里的经济情况怎样？",
 						"aria-label": "你的问题",
 						disabled: sending,
 						oninput: (event) => {
 							ui.draft = event.target.value;
 						},
+						// Tab on an empty box takes the example as the question.
+						onkeydown: (event) => {
+							const input = event.target;
+							if (
+								event.key !== "Tab" ||
+								event.shiftKey ||
+								input.value ||
+								!example
+							)
+								return;
+							event.preventDefault();
+							input.value = example;
+							ui.draft = example;
+						},
 					}),
+					example &&
+						!sending &&
+						h("kbd", { className: "take", title: "按 Tab 用这个问题" }, "Tab"),
 					h("button", {
 						type: "submit",
 						className: "send",

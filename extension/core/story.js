@@ -101,10 +101,11 @@ const PREPARE_PROMPT = `你在为「先别看答案」整理一篇知乎亲历�
 - outcome：之后发生了什么，1 至 5 句，附 paragraphs。
 - reasons：作者自己明确写出的选择理由，0 至 3 句，附 paragraphs。没写的动机不要推测。
 - gaps：最多 4 个值得读者在做决定前问一问的考虑因素，每个只涉及一件事：factor（不超过 10 字）、kind（作者做决定前就知道的写 "askable"，只有后来才知道的写 "hindsight"）、question（读者可以问的一句话，不超过 30 字）、quote（支持它的原文句子，原样摘抄，不超过 60 字）、paragraph（quote 所在段落编号）、answer（读者看完结局后，原文对这个问题的回答，一句话，不超过 50 字；原文没有回答就写原文能说明的部分，不要推测）。优先 askable。
-最关键的规则：situation、decision、options、facts 里绝不能出现作者最后的选择、结果，或任何只有后来才知道的事，也不要用暗示结局的措辞。原文没写的不要补充。
+- examples：3 个读者读完处境后最自然会先问的问题，每个不超过 16 字，口语化，要具体到这个故事（提到原文里的人、事、地点或数字），并且能用 facts 回答。不要和 gaps 的 question 问同一件事。
+最关键的规则：situation、decision、options、facts、examples 里绝不能出现作者最后的选择、结果，或任何只有后来才知道的事，也不要用暗示结局的措辞。原文没写的不要补充。
 所有字段都放在最外层，严格按下面的结构输出（内容只是格式示意）：
-{"situation":[{"text":"作者本科毕业时拿到了一份外地的工作录用。","paragraphs":[1]}],"decision":"接下外地的工作，还是留下准备考研？","options":["接下工作","留下考研"],"facts":[{"text":"录用要求一个月内答复。","paragraphs":[2]}],"choice":{"text":"作者接下了工作。","option":1,"paragraphs":[4]},"outcome":[{"text":"两年后作者辞职回去考研。","paragraphs":[6,7]}],"reasons":[{"text":"作者不想再让家里负担学费。","paragraphs":[4]}],"gaps":[{"factor":"答复期限","kind":"askable","question":"录用最晚什么时候要答复？","quote":"录用要求一个月内答复","paragraph":2,"answer":"一个月内必须答复，早于考研成绩出来的时间。"}]}
-situation、facts、outcome、reasons 都是数组，每项都是带 text 和 paragraphs 的对象；choice 是对象；paragraphs 只写段落编号的数字。`;
+{"situation":[{"text":"作者本科毕业时拿到了一份外地的工作录用。","paragraphs":[1]}],"decision":"接下外地的工作，还是留下准备考研？","options":["接下工作","留下考研"],"facts":[{"text":"录用要求一个月内答复。","paragraphs":[2]}],"choice":{"text":"作者接下了工作。","option":1,"paragraphs":[4]},"outcome":[{"text":"两年后作者辞职回去考研。","paragraphs":[6,7]}],"reasons":[{"text":"作者不想再让家里负担学费。","paragraphs":[4]}],"gaps":[{"factor":"答复期限","kind":"askable","question":"录用最晚什么时候要答复？","quote":"录用要求一个月内答复","paragraph":2,"answer":"一个月内必须答复，早于考研成绩出来的时间。"}],"examples":["工作在哪个城市？","录用最晚什么时候答复？","家里怎么看考研？"]}
+situation、facts、outcome、reasons 都是数组，examples 是字符串数组，每项都是带 text 和 paragraphs 的对象；choice 是对象；paragraphs 只写段落编号的数字。`;
 
 const cited = z.object({
 	text: z.string().trim().min(1),
@@ -135,6 +136,7 @@ const PrepareReplySchema = z.object({
 			}),
 		)
 		.default([]),
+	examples: z.array(z.string().trim().min(1)).default([]),
 });
 
 // Models drift from the asked shape: a list given as one string, a quote
@@ -229,6 +231,9 @@ export function normalizeStoryReply(json) {
 				(gap) =>
 					gap.factor && gap.question && gap.quote && gap.paragraph != null,
 			),
+		examples: arrayOf(flat.examples ?? flat.example)
+			.map(textOf)
+			.filter((example) => typeof example === "string"),
 	};
 }
 
@@ -238,7 +243,8 @@ export function normalizeStoryReply(json) {
  * @typedef {{ factor: string, kind: "askable" | "hindsight", question: string,
  *   quote: string, pid: string, answer: string | null }} GapCandidate
  * @typedef {{
- *   preview: { situation: Cited[], decision: string, options: string[], facts: Cited[] },
+ *   preview: { situation: Cited[], decision: string, options: string[],
+ *     facts: Cited[], examples: string[] },
  *   reveal: { choice: Quoted & { option: number | null }, outcome: Quoted[], reasons: Quoted[] },
  *   gaps: GapCandidate[],
  * }} Story
@@ -335,6 +341,7 @@ export function parseStory(content, paragraphs) {
 			decision: cut(reply.decision, 40),
 			options,
 			facts: reply.facts.slice(0, MAX_FACTS).map(cite),
+			examples: storyExamples(reply.examples, gaps),
 		},
 		reveal: {
 			choice: quoted({ ...cite(reply.choice), option }),
@@ -348,6 +355,28 @@ export function parseStory(content, paragraphs) {
 		throw new AppError("model_invalid", "整理结果没有对应到原文段落。", 502);
 	}
 	return story;
+}
+
+const MAX_EXAMPLES = 3;
+const MAX_EXAMPLE_CHARS = 24;
+
+/**
+ * The example questions to offer before the reader asks: short, distinct,
+ * and not one of the 一问之差 angles, which the reader should find alone.
+ * @param {string[]} examples
+ * @param {GapCandidate[]} gaps
+ */
+export function storyExamples(examples, gaps) {
+	const taken = new Set(gaps.map((gap) => squash(gap.question)));
+	const kept = [];
+	for (const example of examples) {
+		const key = squash(example);
+		if (!key || [...key].length > MAX_EXAMPLE_CHARS || taken.has(key)) continue;
+		taken.add(key);
+		kept.push(example.trim());
+		if (kept.length === MAX_EXAMPLES) break;
+	}
+	return kept;
 }
 
 const bigrams = (text) => {
