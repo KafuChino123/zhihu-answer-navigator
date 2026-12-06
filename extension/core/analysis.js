@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "../vendor/zod.js";
 import { AppError } from "./errors.js";
 
 const MAX_EXCERPT_CHARS = 800;

@@ -1,45 +1,36 @@
 import { serve } from "@hono/node-server";
+import { AppError } from "../../extension/core/errors.js";
+import { createAnalyzer } from "../../extension/core/pipeline.js";
 import { createApp } from "./app.js";
 import { loadConfig } from "./config.js";
-import { AppError } from "./errors.js";
-import { analyzeAnswers, createDeepSeekClient } from "./model.js";
-import { fetchAnswerPage } from "./zhihu.js";
 
 const config = loadConfig();
 
 let analyzer;
 function getAnalyzer() {
 	if (analyzer) return analyzer;
-	const secret = config.ZHIHU_ACCESS_SECRET;
-	if (!secret) {
+	const zhihuAccessSecret = config.ZHIHU_ACCESS_SECRET;
+	if (!zhihuAccessSecret) {
 		throw new AppError(
 			"config",
 			"服务端未配置知乎 Access Secret（ZHIHU_ACCESS_SECRET）。",
 			503,
 		);
 	}
-	const apiKey = config.DEEPSEEK_API_KEY;
-	if (!apiKey) {
+	const deepseekApiKey = config.DEEPSEEK_API_KEY;
+	if (!deepseekApiKey) {
 		throw new AppError(
 			"config",
 			"服务端未配置 DeepSeek API Key（DEEPSEEK_API_KEY）。",
 			503,
 		);
 	}
-	const client = createDeepSeekClient(apiKey);
-	analyzer = {
-		fetchPage: (questionId, offset) =>
-			fetchAnswerPage(secret, questionId, offset),
-		analyzeAnswers: (userMessage) =>
-			analyzeAnswers(
-				client,
-				{
-					model: config.ANALYZE_MODEL,
-					reasoningEffort: config.ANALYZE_REASONING_EFFORT,
-				},
-				userMessage,
-			),
-	};
+	analyzer = createAnalyzer({
+		zhihuAccessSecret,
+		deepseekApiKey,
+		model: config.ANALYZE_MODEL,
+		reasoningEffort: config.ANALYZE_REASONING_EFFORT,
+	});
 	return analyzer;
 }
 

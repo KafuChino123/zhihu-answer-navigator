@@ -15,7 +15,12 @@
 		"default_path": "sidepanel.html"
 	},
 	"permissions": ["sidePanel", "storage"],
-	"host_permissions": ["https://www.zhihu.com/*", "http://localhost:8787/*"],
+	"host_permissions": [
+		"https://www.zhihu.com/*",
+		"http://localhost:8787/*",
+		"https://developer.zhihu.com/*",
+		"https://api.deepseek.com/*"
+	],
 	"content_scripts": [
 		{
 			"matches": ["https://www.zhihu.com/*"],

@@ -2,6 +2,8 @@
 
 A Chrome side panel for Zhihu question pages. It samples up to 30 answer summaries from the Zhihu Open API, has one DeepSeek call classify the question (knowledge, recommendations, methods, experiences, explanations, evaluations, or stances), write its own calibrated judgment, and group the answers, linking every sentence back to the original answers. Results are kept per question for the browser session, so switching tabs never loses them.
 
+By default a hosted backend runs the analysis, so readers need no setup. Readers can instead enter their own Zhihu Open Platform Access Secret and DeepSeek API key under **密钥设置** in the panel; the extension then calls both services directly. The keys stay in that browser's local storage.
+
 ## Setup
 
 Requires Node.js 22+ and Chrome 142+.
@@ -12,15 +14,18 @@ cp .env.example .env   # fill in ZHIHU_ACCESS_SECRET and DEEPSEEK_API_KEY
 npm start              # http://localhost:8787
 ```
 
-| Variable                   | Purpose                                                            |
-| -------------------------- | ------------------------------------------------------------------ |
-| `ZHIHU_ACCESS_SECRET`      | Zhihu Open API Access Secret (`question_discovery` quota)          |
-| `DEEPSEEK_API_KEY`         | DeepSeek API key                                                   |
-| `ANALYZE_MODEL`            | DeepSeek model, `deepseek-flash` (default) or `deepseek-v4-pro`    |
-| `ANALYZE_REASONING_EFFORT` | DeepSeek thinking: `none` (default, off), `low`, `high`, or `max`  |
-| `PORT`                     | Backend port, default `8787`                                       |
-| `ALLOWED_QUESTION_IDS`     | Comma-separated question IDs the backend accepts; unset allows any |
-| `ANALYZE_FIXTURE`          | Path to a fixture response; skips Zhihu and the model              |
+| Variable                   | Purpose                                                             |
+| -------------------------- | ------------------------------------------------------------------- |
+| `ZHIHU_ACCESS_SECRET`      | Zhihu Open API Access Secret (`question_discovery` quota)           |
+| `DEEPSEEK_API_KEY`         | DeepSeek API key                                                    |
+| `ANALYZE_MODEL`            | DeepSeek model, `deepseek-flash` (default) or `deepseek-v4-pro`     |
+| `ANALYZE_REASONING_EFFORT` | DeepSeek thinking: `none` (default, off), `low`, `high`, or `max`   |
+| `PORT`                     | Backend port, default `8787`                                        |
+| `ALLOWED_QUESTION_IDS`     | Comma-separated question IDs the backend accepts; unset allows any  |
+| `ANALYZE_FIXTURE`          | Path to a fixture response; skips Zhihu and the model               |
+| `TRUST_PROXY`              | `true` behind a reverse proxy, so rate limits use `X-Forwarded-For` |
+
+The backend caches each question's result for an hour, merges concurrent requests for the same question, and allows 20 requests per client address every 10 minutes, since all readers share one Zhihu quota.
 
 To try the UI without credentials, run `ANALYZE_FIXTURE=fixtures/demo-analysis.json npm start`. The panel labels fixture results as sample data.
 
@@ -32,6 +37,8 @@ To try the UI without credentials, run `ANALYZE_FIXTURE=fixtures/demo-analysis.j
 
 For a backend other than `http://localhost:8787`, change `API_BASE` in `extension/config.js` and `host_permissions` in `extension/manifest.json`.
 
+The Zhihu, DeepSeek and analysis code lives in `extension/core/` and is shared by the backend and the extension's own-key mode. The extension has no build step; it loads zod from `extension/vendor/zod.js`.
+
 ## Demo question
 
 [年轻人还有必要买房吗？](https://www.zhihu.com/question/386853553). On a public backend, set `ALLOWED_QUESTION_IDS=386853553`.
@@ -42,5 +49,6 @@ For a backend other than `http://localhost:8787`, change `API_BASE` in `extensio
 npm run check    # Biome lint + format check
 npm run format   # apply fixes
 npm test         # node:test
+npm run vendor   # rebuild extension/vendor/zod.js after upgrading zod
 npm run package  # dist/extension.zip
 ```

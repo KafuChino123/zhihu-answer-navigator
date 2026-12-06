@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "../vendor/zod.js";
 import { AppError } from "./errors.js";
 
 const ANSWERS_ENDPOINT =
@@ -102,7 +102,7 @@ function businessError(code, message) {
 		case 20001:
 			return new AppError(
 				"zhihu_auth",
-				`知乎开放平台鉴权失败，请检查服务端的 Access Secret${detail}。`,
+				`知乎开放平台鉴权失败，请检查 Access Secret${detail}。`,
 				502,
 			);
 		case 30001:

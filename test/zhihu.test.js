@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { collectSample, MAX_SAMPLE } from "../server/src/zhihu.js";
+import { collectSample, MAX_SAMPLE } from "../extension/core/zhihu.js";
 
 const answer = (id, summary = `摘要 ${id}`) => ({
 	ContentType: "answer",

@@ -3,7 +3,7 @@ export class AppError extends Error {
 	/**
 	 * @param {string} code Stable machine-readable code.
 	 * @param {string} message Reader-facing message in Simplified Chinese.
-	 * @param {number} status HTTP status returned to the extension.
+	 * @param {number} status HTTP status for the server to respond with.
 	 * @param {unknown} [cause]
 	 */
 	constructor(code, message, status, cause) {

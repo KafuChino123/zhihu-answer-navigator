@@ -4,7 +4,7 @@ import {
 	parseAnalysis,
 	selectEvidence,
 	validateAnalysis,
-} from "../server/src/analysis.js";
+} from "../extension/core/analysis.js";
 
 const sample = new Set(["1", "2", "3"]);
 

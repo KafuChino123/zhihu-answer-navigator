@@ -1,15 +1,16 @@
 import { readFile } from "node:fs/promises";
+import { getConnInfo } from "@hono/node-server/conninfo";
 import { Hono } from "hono";
+import { rateLimiter } from "hono-rate-limiter";
 import { z } from "zod";
-import {
-	buildUserMessage,
-	selectEvidence,
-	validateAnalysis,
-} from "./analysis.js";
-import { AppError } from "./errors.js";
-import { canonicalQuestionUrl, collectSample } from "./zhihu.js";
+import { AppError } from "../../extension/core/errors.js";
+import { runAnalysis } from "../../extension/core/pipeline.js";
 
 const MAX_TITLE_CHARS = 200;
+/** Readers share one Zhihu quota, so each question is analyzed at most once per window. */
+const CACHE_TTL_MS = 60 * 60 * 1000;
+const RATE_WINDOW_MS = 10 * 60 * 1000;
+const RATE_LIMIT = 20;
 
 const AnalyzeRequestSchema = z.object({
 	questionId: z.string().regex(/^\d{1,20}$/),
@@ -20,18 +21,25 @@ const AnalyzeRequestSchema = z.object({
 });
 
 /**
- * @typedef {object} Analyzer
- * @property {(questionId: string, offset: number) => Promise<import("./zhihu.js").AnswerPage>} fetchPage
- * @property {(userMessage: string) => Promise<import("./analysis.js").Analysis>} analyzeAnswers
- */
-
-/**
  * @param {import("./config.js").Config} config
- * @param {() => Analyzer} getAnalyzer Resolves live dependencies on demand so
- *   fixture mode runs without credentials.
+ * @param {() => import("../../extension/core/pipeline.js").Analyzer} getAnalyzer
+ *   Resolves live dependencies on demand so fixture mode runs without credentials.
  */
 export function createApp(config, getAnalyzer) {
 	const app = new Hono();
+	const analyses = createCache(CACHE_TTL_MS);
+
+	app.use(
+		"/api/analyze",
+		rateLimiter({
+			windowMs: RATE_WINDOW_MS,
+			limit: RATE_LIMIT,
+			keyGenerator: (c) => clientAddress(c, config.TRUST_PROXY),
+			message: {
+				error: { code: "rate_limited", message: "请求过于频繁，请稍后再试。" },
+			},
+		}),
+	);
 
 	app.post("/api/analyze", async (c) => {
 		const parsed = AnalyzeRequestSchema.safeParse(
@@ -40,41 +48,29 @@ export function createApp(config, getAnalyzer) {
 		if (!parsed.success) {
 			throw new AppError("invalid_request", "请求中的问题 ID 无效。", 400);
 		}
-		const { questionId, questionTitle } = parsed.data;
+		const question = parsed.data;
 
 		if (config.ANALYZE_FIXTURE) {
-			return c.json(JSON.parse(await readFile(config.ANALYZE_FIXTURE, "utf8")));
+			const fixture = JSON.parse(
+				await readFile(config.ANALYZE_FIXTURE, "utf8"),
+			);
+			return c.json({ ...fixture, analyzedAt: Date.now() });
 		}
 		if (
 			config.ALLOWED_QUESTION_IDS &&
-			!config.ALLOWED_QUESTION_IDS.has(questionId)
+			!config.ALLOWED_QUESTION_IDS.has(question.questionId)
 		) {
 			throw new AppError(
 				"question_not_allowed",
-				"演示服务只开放了指定的示例问题，请在 README 列出的问题页使用。",
+				"演示服务只开放了指定的示例问题，请在 README 列出的问题页使用，或在设置中填写自己的密钥。",
 				403,
 			);
 		}
-
-		const analyzer = getAnalyzer();
-		const records = await collectSample((offset) =>
-			analyzer.fetchPage(questionId, offset),
+		return c.json(
+			await analyses.get(question.questionId, () =>
+				runAnalysis(getAnalyzer(), question),
+			),
 		);
-		const evidence = selectEvidence(records);
-		const questionUrl = canonicalQuestionUrl(questionId);
-		const analysis = await analyzer.analyzeAnswers(
-			buildUserMessage({ questionTitle, questionUrl, evidence }),
-		);
-		validateAnalysis(analysis, new Set(evidence.map((record) => record.id)));
-
-		return c.json({
-			provenance: "live",
-			questionId,
-			questionUrl,
-			analyzedCount: evidence.length,
-			...analysis,
-			answers: evidence,
-		});
 	});
 
 	app.onError((error, c) => {
@@ -93,4 +89,36 @@ export function createApp(config, getAnalyzer) {
 	});
 
 	return app;
+}
+
+/**
+ * Results by key for `ttlMs`. Concurrent requests for a key share one run, and
+ * a failed run is not kept.
+ */
+function createCache(ttlMs) {
+	const entries = new Map();
+	return {
+		get(key, run) {
+			const now = Date.now();
+			for (const [k, entry] of entries) {
+				if (now - entry.at >= ttlMs) entries.delete(k);
+			}
+			const hit = entries.get(key);
+			if (hit) return hit.promise;
+			const promise = run();
+			entries.set(key, { at: now, promise });
+			promise.catch(() => {
+				if (entries.get(key)?.promise === promise) entries.delete(key);
+			});
+			return promise;
+		},
+	};
+}
+
+/** Behind a proxy the socket is the proxy's, which appends the client's address last. */
+function clientAddress(c, trustProxy) {
+	const forwarded = trustProxy && c.req.header("x-forwarded-for");
+	return forwarded
+		? forwarded.split(",").at(-1).trim()
+		: getConnInfo(c).remote.address;
 }

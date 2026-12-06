@@ -1,7 +1,12 @@
 // Runs analyses in the background worker, so they outlive the side panel: it
 // closes on unrelated tabs. Progress and results go to chrome.storage.session.
+// With the reader's own keys the worker calls Zhihu and DeepSeek itself;
+// otherwise the hosted service does.
 import { API_BASE } from "./config.js";
+import { DEFAULT_MODEL, DEFAULT_REASONING_EFFORT } from "./core/model.js";
+import { createAnalyzer, runAnalysis } from "./core/pipeline.js";
 import { ANALYSIS, ERROR, idsUnder, PENDING } from "./session.js";
+import { loadOwnKeys } from "./settings.js";
 
 const store = chrome.storage.session;
 
@@ -31,12 +36,22 @@ export async function analyze({ questionId, title }) {
 		await store.set({ [PENDING + questionId]: { title } });
 		await store.remove(ERROR + questionId);
 		try {
-			const result = await requestAnalysis(questionId, title);
+			const ownKeys = await loadOwnKeys();
+			const result = ownKeys
+				? await runAnalysis(
+						createAnalyzer({
+							...ownKeys,
+							model: DEFAULT_MODEL,
+							reasoningEffort: DEFAULT_REASONING_EFFORT,
+						}),
+						{ questionId, questionTitle: title },
+					)
+				: await requestHosted(questionId, title);
 			await store.set({
 				[ANALYSIS + questionId]: {
 					questionId,
 					title,
-					analyzedAt: Date.now(),
+					analyzedAt: result.analyzedAt,
 					result,
 				},
 			});
@@ -49,7 +64,7 @@ export async function analyze({ questionId, title }) {
 	}
 }
 
-async function requestAnalysis(questionId, questionTitle) {
+async function requestHosted(questionId, questionTitle) {
 	let response;
 	try {
 		response = await fetch(`${API_BASE}/api/analyze`, {
@@ -67,7 +82,7 @@ async function requestAnalysis(questionId, questionTitle) {
 		);
 	}
 	// A backend started before the extension was updated returns an older shape.
-	if (!Array.isArray(body?.judgment) || !body.certainty) {
+	if (!Array.isArray(body?.judgment) || !body.analyzedAt) {
 		throw new Error("分析服务版本过旧，请重启后端（npm start）后重试。");
 	}
 	return body;

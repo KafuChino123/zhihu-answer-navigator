@@ -10,6 +10,7 @@ const item = (id) => ({
 	Summary: `摘要 ${id}`,
 });
 
+/** @param {object | (() => Promise<object>)} analysis A result, or a function producing one per call. */
 function appWith(analysis, env = {}) {
 	const calls = { pages: [], messages: [] };
 	const analyzer = {
@@ -19,18 +20,22 @@ function appWith(analysis, env = {}) {
 		},
 		analyzeAnswers: async (message) => {
 			calls.messages.push(message);
-			return analysis;
+			return typeof analysis === "function" ? analysis() : analysis;
 		},
 	};
 	return { app: createApp(loadConfig(env), () => analyzer), calls };
 }
 
-const post = (app, body) =>
-	app.request("/api/analyze", {
-		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify(body),
-	});
+const post = (app, body, { address = "10.0.0.1", headers = {} } = {}) =>
+	app.request(
+		"/api/analyze",
+		{
+			method: "POST",
+			headers: { "Content-Type": "application/json", ...headers },
+			body: JSON.stringify(body),
+		},
+		{ incoming: { socket: { remoteAddress: address } } },
+	);
 
 const validAnalysis = {
 	type: "stances",
@@ -64,6 +69,7 @@ test("returns the analysis with server-side source records", async () => {
 	assert.equal(response.status, 200);
 	const body = await response.json();
 	assert.equal(body.provenance, "live");
+	assert.equal(typeof body.analyzedAt, "number");
 	assert.equal(body.analyzedCount, 2);
 	assert.equal(body.type, "stances");
 	assert.equal(body.certainty, "leaning");
@@ -102,4 +108,58 @@ test("restricts the public demo to allowed questions", async () => {
 	const response = await post(app, { questionId: "456" });
 	assert.equal(response.status, 403);
 	assert.equal(calls.pages.length, 0);
+});
+
+test("analyzes each question once while its result is cached", async () => {
+	const { app, calls } = appWith(validAnalysis);
+	const responses = await Promise.all([
+		post(app, { questionId: "123" }),
+		post(app, { questionId: "123" }),
+	]);
+	const later = await post(app, { questionId: "123" });
+	const [first, second, third] = await Promise.all(
+		[...responses, later].map((response) => response.json()),
+	);
+	assert.equal(calls.messages.length, 1);
+	assert.equal(second.analyzedAt, first.analyzedAt);
+	assert.equal(third.analyzedAt, first.analyzedAt);
+	await post(app, { questionId: "456" });
+	assert.equal(calls.messages.length, 2);
+});
+
+test("does not cache a failed analysis", async () => {
+	let attempts = 0;
+	const { app } = appWith(async () => {
+		attempts += 1;
+		if (attempts === 1) throw new Error("upstream down");
+		return validAnalysis;
+	});
+	assert.equal((await post(app, { questionId: "123" })).status, 500);
+	assert.equal((await post(app, { questionId: "123" })).status, 200);
+});
+
+test("rate-limits each client address", async () => {
+	const { app } = appWith(validAnalysis);
+	for (let i = 0; i < 20; i++) {
+		assert.equal((await post(app, { questionId: "123" })).status, 200);
+	}
+	const limited = await post(app, { questionId: "123" });
+	assert.equal(limited.status, 429);
+	assert.equal((await limited.json()).error.code, "rate_limited");
+	const other = await post(app, { questionId: "123" }, { address: "10.0.0.2" });
+	assert.equal(other.status, 200);
+});
+
+test("behind a trusted proxy, keys rate limits on the forwarded client", async () => {
+	const { app } = appWith(validAnalysis, { TRUST_PROXY: "true" });
+	const from = (client) => ({
+		headers: { "X-Forwarded-For": `1.2.3.4, ${client}` },
+	});
+	for (let i = 0; i < 20; i++) {
+		await post(app, { questionId: "123" }, from("5.5.5.5"));
+	}
+	const limited = await post(app, { questionId: "123" }, from("5.5.5.5"));
+	assert.equal(limited.status, 429);
+	const other = await post(app, { questionId: "123" }, from("6.6.6.6"));
+	assert.equal(other.status, 200);
 });

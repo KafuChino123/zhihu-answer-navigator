@@ -6,7 +6,8 @@
 		"check": "biome check .",
 		"format": "biome check --write .",
 		"test": "node --test",
-		"package": "rm -f dist/extension.zip && mkdir -p dist && cd extension && zip -qr ../dist/extension.zip ."
+		"package": "rm -f dist/extension.zip && mkdir -p dist && cd extension && zip -qr ../dist/extension.zip .",
+		"vendor": "esbuild node_modules/zod/index.js --bundle --format=esm --minify --legal-comments=none --outfile=extension/vendor/zod.js"
 	},
 	"type": "module",
 	"private": true,
@@ -16,10 +17,11 @@
 	"dependencies": {
 		"@hono/node-server": "^2.1.11",
 		"hono": "^4.13.23",
-		"openai": "^7.71.0",
+		"hono-rate-limiter": "^0.5.4",
 		"zod": "^4.6.7"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "^2.6.10"
+		"@biomejs/biome": "^2.6.10",
+		"esbuild": "^0.28.2"
 	}
 }

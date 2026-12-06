@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+	DEFAULT_MODEL,
+	DEFAULT_REASONING_EFFORT,
+	REASONING_EFFORTS,
+} from "../../extension/core/model.js";
 
 /** Treat blank values (e.g. `KEY=` in .env) as unset. */
 const optional = z
@@ -13,14 +18,17 @@ const ConfigSchema = z.object({
 		.pipe(z.coerce.number().int().positive()),
 	ZHIHU_ACCESS_SECRET: optional,
 	DEEPSEEK_API_KEY: optional,
-	ANALYZE_MODEL: optional.transform((value) => value ?? "deepseek-flash"),
+	ANALYZE_MODEL: optional.transform((value) => value ?? DEFAULT_MODEL),
 	ANALYZE_REASONING_EFFORT: optional
-		.transform((value) => value ?? "none")
-		.pipe(z.enum(["none", "low", "high", "max"])),
+		.transform((value) => value ?? DEFAULT_REASONING_EFFORT)
+		.pipe(z.enum(REASONING_EFFORTS)),
 	ALLOWED_QUESTION_IDS: optional.transform((value) =>
 		value ? new Set(value.split(",").map((id) => id.trim())) : undefined,
 	),
 	ANALYZE_FIXTURE: optional,
+	// Set when a reverse proxy fronts the server, so rate limits key on the
+	// client address it forwards.
+	TRUST_PROXY: optional.transform((value) => value === "true"),
 });
 
 /** @typedef {z.infer<typeof ConfigSchema>} Config */

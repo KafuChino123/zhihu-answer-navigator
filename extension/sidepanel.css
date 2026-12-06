@@ -327,3 +327,40 @@ details summary {
 	font-size: 12px;
 	color: var(--muted);
 }
+
+.settings {
+	border-top: 1px solid var(--line);
+	padding-top: 8px;
+	font-size: 13px;
+}
+
+.settings summary {
+	color: var(--muted);
+	cursor: pointer;
+}
+
+.settings form {
+	display: grid;
+	gap: 10px;
+}
+
+.settings label {
+	display: grid;
+	gap: 4px;
+}
+
+.settings input {
+	padding: 6px 8px;
+	border: 1px solid var(--line);
+	border-radius: 4px;
+	font: inherit;
+}
+
+.settings a {
+	color: var(--blue);
+}
+
+.keys-actions {
+	display: flex;
+	gap: 8px;
+}
