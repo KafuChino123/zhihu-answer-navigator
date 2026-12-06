@@ -17,7 +17,10 @@ import {
 	VIEW,
 } from "./session.js";
 import {
+	AUTO_ANALYZE,
+	loadAutoAnalyze,
 	loadFontSize,
+	normalizeAutoAnalyze,
 	normalizeFontSize,
 	PANEL_FONT_SIZE,
 } from "./settings.js";
@@ -51,10 +54,7 @@ let shownEntry;
 const windowId = (await chrome.windows.getCurrent()).id;
 let activeTab;
 let refreshSeq = 0;
-/**
- * The question the panel opened on, analyzed once its page has loaded.
- * Questions reached later wait for the reader, to spare the shared quota.
- */
+/** The question the panel opened on, until the panel moves on or analyzes it. */
 let openedOn;
 /** A question sent for analysis that the background has not marked pending yet. */
 let starting;
@@ -94,23 +94,25 @@ async function refresh() {
 		? { id, answerId: parseAnswerId(url), title: cleanQuestionTitle(tab.title) }
 		: null;
 	if (openedOn === undefined) openedOn = current?.id ?? null;
-	startOnOpen(tab);
+	autoAnalyze(tab);
 	render();
 	return true;
 }
 
-function startOnOpen(tab) {
-	if (!openedOn) return;
-	if (current?.id !== openedOn) {
-		openedOn = null;
-		return;
-	}
+/**
+ * Analyze the question shown, unless it has a result, a failure or a run of
+ * its own. In "on-open" mode only the question the panel opened on qualifies.
+ */
+function autoAnalyze(tab) {
+	if (current?.id !== openedOn) openedOn = null;
 	// A page still loading may show the previous page's title.
-	if (tab.status !== "complete") return;
+	if (!current || tab.status !== "complete") return;
+	if (autoAnalyzeMode === "on-open" && current.id !== openedOn) return;
 	openedOn = null;
-	if (![ANALYSIS, ERROR, PENDING].some((key) => key + current.id in store)) {
-		analyze();
-	}
+	const id = current.id;
+	if (starting === id) return;
+	if ([ANALYSIS, ERROR, PENDING].some((key) => key + id in store)) return;
+	analyze();
 }
 
 /**
@@ -322,9 +324,14 @@ function openAnswer(url) {
 function applyFontSize(size) {
 	document.documentElement.style.fontSize = `${size}px`;
 }
+let autoAnalyzeMode = await loadAutoAnalyze();
 chrome.storage.local.onChanged.addListener((changes) => {
 	if (PANEL_FONT_SIZE in changes) {
 		applyFontSize(normalizeFontSize(changes[PANEL_FONT_SIZE].newValue));
+	}
+	if (AUTO_ANALYZE in changes) {
+		autoAnalyzeMode = normalizeAutoAnalyze(changes[AUTO_ANALYZE].newValue);
+		refresh();
 	}
 });
 applyFontSize(await loadFontSize());

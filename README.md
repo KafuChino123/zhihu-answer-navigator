@@ -35,7 +35,7 @@ To try the UI without credentials, run `ANALYZE_FIXTURE=fixtures/demo-analysis.j
 
 1. Open `chrome://extensions`, enable Developer mode, and click **Load unpacked**.
 2. Select the `extension/` folder.
-3. Open a Zhihu question and click **打开侧边栏** on the prompt (or the extension icon); opening the panel analyzes the question. The panel follows you between question pages and closes on other pages; questions you move to while it is open wait for **分析这道题**, to spare the shared quota; reopen it from the prompt and it returns to where you left each question. Answer links open in the same tab.
+3. Open a Zhihu question and click **打开侧边栏** on the prompt (or the extension icon); the panel analyzes each question it shows. The panel follows you between question pages and closes on other pages. To spare quota, set **自动分析** in settings to analyze only the question the panel opens on; others then wait for **分析这道题**. Reopen it from the prompt and it returns to where you left each question. Answer links open in the same tab.
 
 The extension uses the hosted backend at `https://backend-production-c43bf231.up.railway.app` (Railway, with `TRUST_PROXY=true`). To use a local backend instead, change `API_BASE` in `extension/config.js` and its entry in `host_permissions` in `extension/manifest.json` to `http://localhost:8787`.
 

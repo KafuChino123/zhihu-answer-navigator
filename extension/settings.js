@@ -10,6 +10,22 @@ export async function loadOwnKeys() {
 	return keys;
 }
 
+/**
+ * When the panel analyzes a question by itself: "always" for every question it
+ * shows, "on-open" only for the one it opens on.
+ */
+export const AUTO_ANALYZE = "autoAnalyze";
+const AUTO_ANALYZE_MODES = new Set(["always", "on-open"]);
+
+export function normalizeAutoAnalyze(value) {
+	return AUTO_ANALYZE_MODES.has(value) ? value : "always";
+}
+
+export async function loadAutoAnalyze() {
+	const { [AUTO_ANALYZE]: mode } = await chrome.storage.local.get(AUTO_ANALYZE);
+	return normalizeAutoAnalyze(mode);
+}
+
 export const PANEL_FONT_SIZE = "panelFontSize";
 export const FONT_SIZE = { min: 12, max: 22, default: 14 };
 
