@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cleanQuestionTitle, parseQuestionId } from "../extension/question.js";
+import {
+	cleanQuestionTitle,
+	parseAnswerId,
+	parseQuestionId,
+} from "../extension/question.js";
 
 test("parses question and answer pages, ignoring query and fragment", () => {
 	assert.equal(parseQuestionId("https://www.zhihu.com/question/123"), "123");
@@ -42,4 +46,16 @@ test("cleans Zhihu tab titles", () => {
 	);
 	assert.equal(cleanQuestionTitle(" - 知乎"), undefined);
 	assert.equal(cleanQuestionTitle(undefined), undefined);
+});
+
+test("finds the focused answer only on a Zhihu answer page", () => {
+	assert.equal(
+		parseAnswerId("https://www.zhihu.com/question/123/answer/456?utm=1"),
+		"456",
+	);
+	assert.equal(parseAnswerId("https://www.zhihu.com/question/123"), null);
+	assert.equal(
+		parseAnswerId("https://example.com/question/123/answer/456"),
+		null,
+	);
 });

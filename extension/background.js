@@ -1,5 +1,7 @@
-import { analyze } from "./analyze.js";
+import { analyze, followUp } from "./analyze.js";
+import { MAX_QUOTE_LENGTH } from "./core/follow-up.js";
 import { parseQuestionId } from "./question.js";
+import { PAGE_QUOTE } from "./session.js";
 
 const OPEN_WINDOWS_KEY = "openPanelWindows";
 
@@ -40,6 +42,13 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
 		analyze(message.question);
 		return;
 	}
+	if (message.type === "follow-up") {
+		followUp(message.request).then(
+			() => reply(null),
+			(error) => reply(error.message),
+		);
+		return true;
+	}
 	if (message.type === "get-state") {
 		openWindows().then((ids) =>
 			reply({
@@ -52,6 +61,22 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
 	if (message.type === "open-panel") {
 		// Must run inside the user gesture that sent the message.
 		chrome.sidePanel.open({ windowId: tab.windowId });
+		const questionId = parseQuestionId(tab.url);
+		const quote =
+			typeof message.quote === "string"
+				? message.quote.trim().slice(0, MAX_QUOTE_LENGTH)
+				: "";
+		if (questionId && quote) {
+			const text = (value) => (typeof value === "string" ? value : undefined);
+			chrome.storage.session.set({
+				[PAGE_QUOTE + tab.id]: {
+					questionId,
+					answerId: text(message.answerId),
+					author: text(message.author),
+					quote,
+				},
+			});
+		}
 	}
 });
 

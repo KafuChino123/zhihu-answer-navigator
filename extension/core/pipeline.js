@@ -5,6 +5,7 @@ import {
 	selectEvidence,
 	validateAnalysis,
 } from "./analysis.js";
+import { askFollowUp } from "./follow-up.js";
 import { analyzeAnswers } from "./model.js";
 import {
 	canonicalQuestionUrl,
@@ -16,6 +17,7 @@ import {
  * @typedef {object} Analyzer
  * @property {(questionId: string, offset: number) => Promise<import("./zhihu.js").AnswerPage>} fetchPage
  * @property {(userMessage: string) => Promise<import("./analysis.js").Analysis>} analyzeAnswers
+ * @property {(analysis: Awaited<ReturnType<typeof runAnalysis>>, request: import("./follow-up.js").FollowUpRequest) => AsyncGenerator<import("./model.js").StreamEvent>} followUp
  */
 
 /**
@@ -28,14 +30,12 @@ export function createAnalyzer({
 	model,
 	reasoningEffort,
 }) {
+	const options = { apiKey: deepseekApiKey, model, reasoningEffort };
 	return {
 		fetchPage: (questionId, offset) =>
 			fetchAnswerPage(zhihuAccessSecret, questionId, offset),
-		analyzeAnswers: (userMessage) =>
-			analyzeAnswers(
-				{ apiKey: deepseekApiKey, model, reasoningEffort },
-				userMessage,
-			),
+		analyzeAnswers: (userMessage) => analyzeAnswers(options, userMessage),
+		followUp: (analysis, request) => askFollowUp(options, analysis, request),
 	};
 }
 

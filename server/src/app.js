@@ -1,9 +1,11 @@
 import { readFile } from "node:fs/promises";
 import { getConnInfo } from "@hono/node-server/conninfo";
 import { Hono } from "hono";
+import { stream } from "hono/streaming";
 import { rateLimiter } from "hono-rate-limiter";
 import { z } from "zod";
 import { AppError } from "../../extension/core/errors.js";
+import { FollowUpRequestSchema } from "../../extension/core/follow-up.js";
 import { runAnalysis } from "../../extension/core/pipeline.js";
 
 const MAX_TITLE_CHARS = 200;
@@ -29,17 +31,16 @@ export function createApp(config, getAnalyzer) {
 	const app = new Hono();
 	const analyses = createCache(CACHE_TTL_MS);
 
-	app.use(
-		"/api/analyze",
-		rateLimiter({
-			windowMs: RATE_WINDOW_MS,
-			limit: RATE_LIMIT,
-			keyGenerator: (c) => clientAddress(c, config.TRUST_PROXY),
-			message: {
-				error: { code: "rate_limited", message: "请求过于频繁，请稍后再试。" },
-			},
-		}),
-	);
+	const limit = rateLimiter({
+		windowMs: RATE_WINDOW_MS,
+		limit: RATE_LIMIT,
+		keyGenerator: (c) => clientAddress(c, config.TRUST_PROXY),
+		message: {
+			error: { code: "rate_limited", message: "请求过于频繁，请稍后再试。" },
+		},
+	});
+	app.use("/api/analyze", limit);
+	app.use("/api/follow-up", limit);
 
 	app.post("/api/analyze", async (c) => {
 		const parsed = AnalyzeRequestSchema.safeParse(
@@ -73,6 +74,49 @@ export function createApp(config, getAnalyzer) {
 		);
 	});
 
+	app.post("/api/follow-up", async (c) => {
+		const parsed = FollowUpRequestSchema.safeParse(
+			await c.req.json().catch(() => undefined),
+		);
+		if (!parsed.success) {
+			throw new AppError("invalid_request", "追问内容或分析记录无效。", 400);
+		}
+		const request = parsed.data;
+		const analysis = await analyses.find(request.questionId);
+		if (!analysis || analysis.analyzedAt !== request.analyzedAt) {
+			throw new AppError(
+				"analysis_expired",
+				"这次分析已过期，请重新分析后再追问。",
+				409,
+			);
+		}
+		// Validates the request before the response starts, so a bad request
+		// still gets its HTTP status.
+		const events = getAnalyzer().followUp(analysis, request);
+		c.header("Content-Type", "application/x-ndjson; charset=utf-8");
+		return stream(
+			c,
+			async (output) => {
+				for await (const event of events) {
+					await output.writeln(JSON.stringify(event));
+				}
+			},
+			// The status is already sent; report the failure as the last line.
+			async (error, output) => {
+				console.error(error);
+				await output.writeln(
+					JSON.stringify({
+						type: "error",
+						message:
+							error instanceof AppError
+								? error.message
+								: "服务端发生未知错误。",
+					}),
+				);
+			},
+		);
+	});
+
 	app.onError((error, c) => {
 		if (error instanceof AppError) {
 			console.error(`[${error.code}]`, error.message, error.cause ?? "");
@@ -98,6 +142,10 @@ export function createApp(config, getAnalyzer) {
 function createCache(ttlMs) {
 	const entries = new Map();
 	return {
+		find(key) {
+			const entry = entries.get(key);
+			if (entry && Date.now() - entry.at < ttlMs) return entry.promise;
+		},
 		get(key, run) {
 			const now = Date.now();
 			for (const [k, entry] of entries) {

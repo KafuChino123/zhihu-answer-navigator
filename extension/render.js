@@ -20,19 +20,23 @@ const MAX_INLINE_CITES = 3;
 export const typeLabel = (type) => TYPES[type].label;
 
 /**
- * Build the result view: the AI's judgment first, then one card per group.
+ * Build the result view: the AI's judgment, one card per group, the answers
+ * left out of the groups, and last the follow-up conversation if given.
  * @returns {Node[]}
  */
-export function renderAnalysis({
-	provenance,
-	analyzedCount,
-	type,
-	certainty,
-	judgment,
-	groups,
-	unassignedReason,
-	answers,
-}) {
+export function renderAnalysis(
+	{
+		provenance,
+		analyzedCount,
+		type,
+		certainty,
+		judgment,
+		groups,
+		unassignedReason,
+		answers,
+	},
+	followUp,
+) {
 	const vocab = TYPES[type];
 	const ranked = type === "recommendations";
 	const indexById = new Map(answers.map((answer, i) => [answer.id, i + 1]));
@@ -40,32 +44,7 @@ export function renderAnalysis({
 	const assigned = new Set(groups.flatMap((group) => group.answerIds));
 	const unassigned = answers.filter((answer) => !assigned.has(answer.id));
 
-	const cites = (ids) => {
-		const shown = ids.slice(0, MAX_INLINE_CITES).map((id) =>
-			el(
-				"a",
-				{
-					className: "cite",
-					href: answerById.get(id).url,
-					target: "_blank",
-					rel: "noopener",
-					title: "查看原回答",
-				},
-				String(indexById.get(id)),
-			),
-		);
-		const rest = ids.length - shown.length;
-		return el(
-			"sup",
-			{ className: "cites" },
-			...shown.flatMap((link, i) => (i === 0 ? [link] : [",", link])),
-			...(rest > 0
-				? [el("span", { title: `另有 ${rest} 条回答` }, ` +${rest}`)]
-				: []),
-		);
-	};
-
-	// Cited sentences read as one paragraph, each followed by its sources.
+	const cites = (ids) => renderCitations(ids, answers);
 	const prose = (className, sentences) =>
 		el(
 			"p",
@@ -87,11 +66,7 @@ export function renderAnalysis({
 					{},
 					el("span", { className: "index" }, `#${indexById.get(id)}`),
 					el("p", { className: "excerpt" }, answer.excerpt),
-					el(
-						"a",
-						{ href: answer.url, target: "_blank", rel: "noopener" },
-						"查看原回答",
-					),
+					answerLink(answer, "查看原回答"),
 				);
 			}),
 		);
@@ -171,7 +146,43 @@ export function renderAnalysis({
 					),
 				]
 			: []),
+		...(followUp ? [followUp] : []),
 	];
+}
+
+export function answerLink(answer, label, className = "") {
+	return el(
+		"a",
+		{
+			className,
+			href: answer.url,
+			target: "_blank",
+			rel: "noopener",
+			title: "查看原回答",
+		},
+		label,
+	);
+}
+
+export function renderCitations(ids, answers) {
+	if (ids.length === 0) return el("span");
+	const shown = ids.slice(0, MAX_INLINE_CITES).map((id) => {
+		const index = answers.findIndex((answer) => answer.id === id);
+		const answer = answers[index];
+		const link = answerLink(answer, String(index + 1), "cite");
+		link.ariaLabel = `查看原回答 ${index + 1}`;
+		link.title = answer.excerpt.slice(0, 120);
+		return link;
+	});
+	const rest = ids.length - shown.length;
+	return el(
+		"sup",
+		{ className: "cites" },
+		...shown.flatMap((link, index) => (index === 0 ? [link] : [",", link])),
+		...(rest > 0
+			? [el("span", { title: `另有 ${rest} 条回答` }, ` +${rest}`)]
+			: []),
+	);
 }
 
 function shareBar(fraction) {

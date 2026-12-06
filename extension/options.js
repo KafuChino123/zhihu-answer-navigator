@@ -1,4 +1,11 @@
-import { loadOwnKeys, OWN_KEYS } from "./settings.js";
+import {
+	FONT_SIZE,
+	loadFontSize,
+	loadOwnKeys,
+	normalizeFontSize,
+	OWN_KEYS,
+	PANEL_FONT_SIZE,
+} from "./settings.js";
 
 const form = document.getElementById("keys-form");
 const modeEl = document.getElementById("keys-mode");
@@ -30,4 +37,33 @@ clearButton.addEventListener("click", () =>
 chrome.storage.local.onChanged.addListener((changes) => {
 	if (OWN_KEYS in changes) showMode(changes[OWN_KEYS].newValue);
 });
+const fontValue = document.getElementById("panel-font-size");
+const smaller = document.getElementById("font-smaller");
+const larger = document.getElementById("font-larger");
+const resetFont = document.getElementById("reset-font-size");
+let fontSize = await loadFontSize();
+
+function showFontSize() {
+	fontValue.value = `${fontSize} px`;
+	smaller.disabled = fontSize <= FONT_SIZE.min;
+	larger.disabled = fontSize >= FONT_SIZE.max;
+	resetFont.hidden = fontSize === FONT_SIZE.default;
+}
+
+/** The side panel follows the stored size as it changes. */
+function stepFontSize(step) {
+	chrome.storage.local.set({ [PANEL_FONT_SIZE]: fontSize + step });
+}
+smaller.addEventListener("click", () => stepFontSize(-1));
+larger.addEventListener("click", () => stepFontSize(1));
+resetFont.addEventListener("click", () =>
+	chrome.storage.local.remove(PANEL_FONT_SIZE),
+);
+chrome.storage.local.onChanged.addListener((changes) => {
+	if (!(PANEL_FONT_SIZE in changes)) return;
+	fontSize = normalizeFontSize(changes[PANEL_FONT_SIZE].newValue);
+	showFontSize();
+});
+showFontSize();
+
 showMode(await loadOwnKeys());

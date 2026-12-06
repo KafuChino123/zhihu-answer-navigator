@@ -16,8 +16,12 @@
 	color: var(--text);
 }
 
+/* Chrome injects body { font-size: 75%; font-family: system-ui } into extension
+   pages; body text follows the root size like everything sized in rem. */
 body {
 	margin: 0;
+	font-family: inherit;
+	font-size: 1rem;
 }
 
 .hint {
@@ -53,4 +57,9 @@ button.secondary {
 
 button.secondary:hover {
 	background: #eef4ff;
+}
+
+[hidden] {
+	/* biome-ignore lint/complexity/noImportantStyles: class rules that set display must not override the hidden attribute. */
+	display: none !important;
 }
