@@ -17,7 +17,11 @@ const group = (overrides = {}) => ({
 
 const analysis = (overrides = {}) => ({
 	type: "viewpoints",
-	summary: [{ text: "多数回答认为……", sourceAnswerIds: ["1", "3"] }],
+	certainty: "leaning",
+	judgment: [
+		{ text: "更倾向于……", sourceAnswerIds: [] },
+		{ text: "因为……", sourceAnswerIds: ["1", "3"] },
+	],
 	groups: [
 		group(),
 		group({
@@ -36,23 +40,27 @@ test("accepts grounded output longer than the prompt asks for", () => {
 	const point = { text: "理由", sourceAnswerIds: ["1"] };
 	validateAnalysis(
 		analysis({
-			summary: Array(4).fill(point),
+			judgment: Array(6).fill(point),
 			groups: Array(9).fill(group({ points: Array(5).fill(point) })),
 		}),
 		sample,
 	);
 });
 
-test("rejects ungrounded summaries", () => {
+test("rejects a judgment that cites nothing or invents sources", () => {
+	const own = { text: "更倾向于……", sourceAnswerIds: [] };
 	const cases = {
-		"no summary": [],
-		"blank sentence": [{ text: "  ", sourceAnswerIds: ["1"] }],
-		"sentence without sources": [{ text: "句", sourceAnswerIds: [] }],
-		"sentence cites invented ID": [{ text: "句", sourceAnswerIds: ["999"] }],
+		"no judgment": [],
+		"only uncited sentences": [own, own],
+		"blank sentence": [own, { text: "  ", sourceAnswerIds: ["1"] }],
+		"sentence cites invented ID": [
+			own,
+			{ text: "句", sourceAnswerIds: ["999"] },
+		],
 	};
-	for (const [name, summary] of Object.entries(cases)) {
+	for (const [name, judgment] of Object.entries(cases)) {
 		assert.throws(
-			() => validateAnalysis(analysis({ summary }), sample),
+			() => validateAnalysis(analysis({ judgment }), sample),
 			{ code: "model_invalid" },
 			name,
 		);
@@ -100,14 +108,20 @@ test("parses the model's JSON reply", () => {
 });
 
 test("rejects blank, non-JSON, or misshaped replies", () => {
-	const { summary, groups } = analysis();
+	const { certainty, judgment, groups } = analysis();
 	for (const content of [
 		null,
 		"   ",
 		"{not json",
-		JSON.stringify({ type: "debates", summary, groups }),
-		JSON.stringify({ type: "viewpoints", summary: ["一句话"], groups }),
-		JSON.stringify({ type: "viewpoints", groups }),
+		JSON.stringify({ type: "debates", certainty, judgment, groups }),
+		JSON.stringify({ type: "viewpoints", certainty: "sure", judgment, groups }),
+		JSON.stringify({
+			type: "viewpoints",
+			certainty,
+			judgment: ["一句话"],
+			groups,
+		}),
+		JSON.stringify({ type: "viewpoints", judgment, groups }),
 	]) {
 		assert.throws(
 			() => parseAnalysis(content),

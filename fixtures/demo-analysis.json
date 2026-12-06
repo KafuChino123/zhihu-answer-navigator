@@ -4,13 +4,18 @@
 	"questionUrl": "https://www.zhihu.com/question/0",
 	"analyzedCount": 8,
 	"type": "viewpoints",
-	"summary": [
+	"certainty": "depends",
+	"judgment": [
 		{
-			"text": "【示例】刚工作、可能换城市时先租房更稳妥，留出流动性和应急金比早早背上房贷更重要。",
+			"text": "【示例】更倾向于刚工作时先租房，等城市和收入稳定后再考虑买。",
+			"sourceAnswerIds": []
+		},
+		{
+			"text": "【示例】年轻时换城市的机会多，过早背上房贷会锁住选择权，先存应急金更稳妥。",
 			"sourceAnswerIds": ["1", "2", "3"]
 		},
 		{
-			"text": "【示例】有孩子上学等刚需，或所在城市租售比偏高时，尽早买房能锁定居住成本。",
+			"text": "【示例】不过，有孩子上学等刚需，或所在城市租售比偏低时，尽早买房能锁定居住成本，也说得通。",
 			"sourceAnswerIds": ["4", "5", "6", "7"]
 		}
 	],

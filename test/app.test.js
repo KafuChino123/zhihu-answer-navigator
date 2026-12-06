@@ -34,7 +34,8 @@ const post = (app, body) =>
 
 const validAnalysis = {
 	type: "viewpoints",
-	summary: [{ text: "概括", sourceAnswerIds: ["1"] }],
+	certainty: "leaning",
+	judgment: [{ text: "判断", sourceAnswerIds: ["1"] }],
 	groups: [
 		{
 			title: "观点",
@@ -65,7 +66,8 @@ test("returns the analysis with server-side source records", async () => {
 	assert.equal(body.provenance, "live");
 	assert.equal(body.analyzedCount, 2);
 	assert.equal(body.type, "viewpoints");
-	assert.deepEqual(body.summary, validAnalysis.summary);
+	assert.equal(body.certainty, "leaning");
+	assert.deepEqual(body.judgment, validAnalysis.judgment);
 	assert.deepEqual(body.groups, validAnalysis.groups);
 	assert.deepEqual(
 		body.answers.map((answer) => answer.url),
@@ -86,7 +88,7 @@ test("returns the analysis with server-side source records", async () => {
 test("rejects model output that cites answers outside the sample", async () => {
 	const { app } = appWith({
 		...validAnalysis,
-		summary: [{ text: "概括", sourceAnswerIds: ["99"] }],
+		judgment: [{ text: "判断", sourceAnswerIds: ["99"] }],
 	});
 	const response = await post(app, { questionId: "123" });
 	assert.equal(response.status, 502);

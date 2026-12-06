@@ -7,19 +7,26 @@ const TYPES = {
 	explanations: { label: "原因解释", unit: "种解释", heading: "主要解释" },
 };
 
+const CERTAINTY_LABELS = {
+	clear: "结论明确",
+	leaning: "有倾向",
+	depends: "视情况而定",
+};
+
 const MAX_INLINE_CITES = 3;
 
 export const typeLabel = (type) => TYPES[type].label;
 
 /**
- * Build the result view: overall summary first, then one card per group.
+ * Build the result view: the AI's judgment first, then one card per group.
  * @returns {Node[]}
  */
 export function renderAnalysis({
 	provenance,
 	analyzedCount,
 	type,
-	summary,
+	certainty,
+	judgment,
 	groups,
 	answers,
 }) {
@@ -129,15 +136,19 @@ export function renderAnalysis({
 			el(
 				"div",
 				{ className: "overview-head" },
-				el("h2", {}, "综合回答"),
-				el("span", { className: "type" }, vocab.label),
+				el("h2", {}, "AI 综合判断"),
 				el(
 					"span",
-					{ className: "meta" },
-					`基于 ${analyzedCount} 条回答摘要 · ${groups.length} ${vocab.unit}`,
+					{ className: `certainty ${certainty}` },
+					CERTAINTY_LABELS[certainty],
 				),
 			),
-			prose("summary", summary),
+			prose("judgment", judgment),
+			el(
+				"p",
+				{ className: "meta" },
+				`${vocab.label} · 基于 ${analyzedCount} 条回答摘要 · ${groups.length} ${vocab.unit}`,
+			),
 		),
 		el("h2", { className: "section-title" }, vocab.heading),
 		...groups.map(groupCard),
