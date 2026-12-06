@@ -6,25 +6,31 @@ const MAX_EVIDENCE_CHARS = 30_000;
 const MAX_GROUPS = 8;
 const MAX_POINTS = 3;
 
-export const GroupsSchema = z.object({
+const GroupsSchema = z.object({
 	groups: z.array(
 		z.object({
-			title: z.string().describe("简短的观点标题，不超过 16 个汉字"),
+			title: z.string(),
 			points: z.array(
 				z.object({
-					text: z.string().describe("一句概括该观点理由的话"),
-					sourceAnswerIds: z
-						.array(z.string())
-						.describe("支持这一点的回答 ID，必须来自本组 answerIds"),
+					text: z.string(),
+					sourceAnswerIds: z.array(z.string()),
 				}),
 			),
-			answerIds: z.array(z.string()).describe("持有该观点的回答 ID"),
+			answerIds: z.array(z.string()),
 		}),
 	),
 });
 
 /** @typedef {z.infer<typeof GroupsSchema>["groups"]} Groups */
 /** @typedef {import("./zhihu.js").AnswerRecord} AnswerRecord */
+
+const invalid = (detail, cause) =>
+	new AppError(
+		"model_invalid",
+		`模型返回的分析结果未通过校验：${detail}`,
+		502,
+		cause,
+	);
 
 export const SYSTEM_PROMPT = `你帮助知乎读者快速了解一道问题下的不同观点。
 
@@ -39,7 +45,28 @@ export const SYSTEM_PROMPT = `你帮助知乎读者快速了解一道问题下�
 - 立场含糊或与问题无关的摘要不要归入任何组。
 - 最多 ${MAX_GROUPS} 组，按回答数从多到少排列。
 
-用简体中文输出。汉字与英文、数字之间加空格，引用使用「」。`;
+只输出一个 JSON 对象，不要输出其他文字。title 是不超过 16 个汉字的观点标题，points[].text 是一句概括理由的话。格式示例：
+{"groups":[{"title":"优先考虑长期成本","points":[{"text":"这类回答认为，后续维护成本会影响最初的选择。","sourceAnswerIds":["456"]}],"answerIds":["456","789"]}]}
+
+用简体中文写 title 和 text。汉字与英文、数字之间加空格，引用使用「」。`;
+
+/**
+ * Parse the model's JSON reply into groups.
+ * @param {string | null | undefined} content
+ * @returns {Groups}
+ */
+export function parseGroups(content) {
+	if (!content?.trim()) throw invalid("模型没有返回 JSON 内容。");
+	let json;
+	try {
+		json = JSON.parse(content);
+	} catch (cause) {
+		throw invalid("返回内容不是合法的 JSON。", cause);
+	}
+	const parsed = GroupsSchema.safeParse(json);
+	if (!parsed.success) throw invalid("JSON 结构不符合要求。", parsed.error);
+	return parsed.data.groups;
+}
 
 /**
  * Select the records that fit the model's input budget. Only these count as
@@ -78,36 +105,30 @@ export function buildUserMessage({ questionTitle, questionUrl, evidence }) {
  * @param {Set<string>} sampleIds
  */
 export function validateGroups(groups, sampleIds) {
-	const fail = (detail) =>
-		new AppError(
-			"model_invalid",
-			`模型返回的分析结果未通过校验：${detail}`,
-			502,
-		);
-
-	if (groups.length === 0) throw fail("没有任何观点分组。");
+	if (groups.length === 0) throw invalid("没有任何观点分组。");
 	if (groups.length > MAX_GROUPS)
-		throw fail(`分组数 ${groups.length} 超过上限。`);
+		throw invalid(`分组数 ${groups.length} 超过上限。`);
 
 	for (const [index, group] of groups.entries()) {
 		const label = `第 ${index + 1} 组`;
-		if (!group.title.trim()) throw fail(`${label}缺少标题。`);
-		if (group.answerIds.length === 0) throw fail(`${label}没有回答。`);
+		if (!group.title.trim()) throw invalid(`${label}缺少标题。`);
+		if (group.answerIds.length === 0) throw invalid(`${label}没有回答。`);
 		const members = new Set(group.answerIds);
 		if (members.size !== group.answerIds.length)
-			throw fail(`${label}包含重复的回答 ID。`);
+			throw invalid(`${label}包含重复的回答 ID。`);
 		for (const id of members) {
-			if (!sampleIds.has(id)) throw fail(`${label}引用了不存在的回答 ${id}。`);
+			if (!sampleIds.has(id))
+				throw invalid(`${label}引用了不存在的回答 ${id}。`);
 		}
 		if (group.points.length === 0 || group.points.length > MAX_POINTS)
-			throw fail(`${label}的要点数应为 1 到 ${MAX_POINTS} 条。`);
+			throw invalid(`${label}的要点数应为 1 到 ${MAX_POINTS} 条。`);
 		for (const point of group.points) {
-			if (!point.text.trim()) throw fail(`${label}有空白要点。`);
+			if (!point.text.trim()) throw invalid(`${label}有空白要点。`);
 			if (point.sourceAnswerIds.length === 0)
-				throw fail(`${label}有要点未注明来源。`);
+				throw invalid(`${label}有要点未注明来源。`);
 			for (const id of point.sourceAnswerIds) {
 				if (!members.has(id))
-					throw fail(`${label}的要点引用了组外回答 ${id}。`);
+					throw invalid(`${label}的要点引用了组外回答 ${id}。`);
 			}
 		}
 	}

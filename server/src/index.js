@@ -1,9 +1,8 @@
-import Anthropic from "@anthropic-ai/sdk";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { AppError } from "./errors.js";
-import { groupViewpoints } from "./model.js";
+import { createDeepSeekClient, groupViewpoints } from "./model.js";
 import { fetchAnswerPage } from "./zhihu.js";
 
 const config = loadConfig();
@@ -19,7 +18,15 @@ function getAnalyzer() {
 			503,
 		);
 	}
-	const client = new Anthropic();
+	const apiKey = config.DEEPSEEK_API_KEY;
+	if (!apiKey) {
+		throw new AppError(
+			"config",
+			"服务端未配置 DeepSeek API Key（DEEPSEEK_API_KEY）。",
+			503,
+		);
+	}
+	const client = createDeepSeekClient(apiKey);
 	analyzer = {
 		fetchPage: (questionId, offset) =>
 			fetchAnswerPage(secret, questionId, offset),

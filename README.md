@@ -1,6 +1,6 @@
 # 知乎观点导航 Zhihu Viewpoint Navigator
 
-A Chrome side panel for Zhihu question pages. It samples up to 30 answer summaries from the Zhihu Open API, groups them into viewpoints with one Claude call, and links every point back to the original answers.
+A Chrome side panel for Zhihu question pages. It samples up to 30 answer summaries from the Zhihu Open API, groups them into viewpoints with one DeepSeek call, and links every point back to the original answers.
 
 ## Setup
 
@@ -8,15 +8,15 @@ Requires Node.js 22+ and Chrome 126+.
 
 ```bash
 npm install
-cp .env.example .env   # fill in ZHIHU_ACCESS_SECRET and ANTHROPIC_API_KEY
+cp .env.example .env   # fill in ZHIHU_ACCESS_SECRET and DEEPSEEK_API_KEY
 npm start              # http://localhost:8787
 ```
 
 | Variable               | Purpose                                                            |
 | ---------------------- | ------------------------------------------------------------------ |
 | `ZHIHU_ACCESS_SECRET`  | Zhihu Open API Access Secret (`question_discovery` quota)          |
-| `ANTHROPIC_API_KEY`    | Claude API key                                                     |
-| `ANALYZE_MODEL`        | Model ID, default `claude-opus-5-5`                                |
+| `DEEPSEEK_API_KEY`     | DeepSeek API key                                                   |
+| `ANALYZE_MODEL`        | DeepSeek model, `deepseek-v4-pro` (default) or `deepseek-flash`    |
 | `PORT`                 | Backend port, default `8787`                                       |
 | `ALLOWED_QUESTION_IDS` | Comma-separated question IDs the backend accepts; unset allows any |
 | `ANALYZE_FIXTURE`      | Path to a fixture response; skips Zhihu and the model              |

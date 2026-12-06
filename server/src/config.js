@@ -1,16 +1,23 @@
 import { z } from "zod";
 
+/** Treat blank values (e.g. `KEY=` in .env) as unset. */
+const optional = z
+	.string()
+	.trim()
+	.optional()
+	.transform((value) => value || undefined);
+
 const ConfigSchema = z.object({
-	PORT: z.coerce.number().int().positive().default(8787),
-	ZHIHU_ACCESS_SECRET: z.string().min(1).optional(),
-	ANALYZE_MODEL: z.string().min(1).default("claude-opus-5-5"),
-	ALLOWED_QUESTION_IDS: z
-		.string()
-		.optional()
-		.transform((value) =>
-			value ? new Set(value.split(",").map((id) => id.trim())) : undefined,
-		),
-	ANALYZE_FIXTURE: z.string().min(1).optional(),
+	PORT: optional
+		.transform((value) => value ?? "8787")
+		.pipe(z.coerce.number().int().positive()),
+	ZHIHU_ACCESS_SECRET: optional,
+	DEEPSEEK_API_KEY: optional,
+	ANALYZE_MODEL: optional.transform((value) => value ?? "deepseek-v4-pro"),
+	ALLOWED_QUESTION_IDS: optional.transform((value) =>
+		value ? new Set(value.split(",").map((id) => id.trim())) : undefined,
+	),
+	ANALYZE_FIXTURE: optional,
 });
 
 /** @typedef {z.infer<typeof ConfigSchema>} Config */
