@@ -334,9 +334,73 @@ details summary {
 	margin-right: 0;
 }
 
+.cites.is-stale {
+	color: var(--muted);
+	opacity: 0.6;
+	cursor: default;
+}
+
 .chat-note {
 	color: var(--muted);
 	font-size: calc(12rem / 14);
+}
+
+.chat-divider {
+	margin: 0 0 12px;
+	color: var(--muted);
+	font-size: calc(12rem / 14);
+	text-align: center;
+}
+
+.chat-web {
+	margin-top: 0.75em;
+	padding-left: 10px;
+	border-left: 2px solid var(--line);
+}
+
+.chat-reply .chat-web:first-child {
+	margin-top: 0;
+}
+
+.chat-web-label {
+	color: var(--muted);
+	font-size: calc(12rem / 14);
+	font-weight: 600;
+}
+
+.chat-reply .chat-web-label {
+	margin-bottom: 0.25em;
+}
+
+.chat-web-label span {
+	margin-left: 6px;
+	font-weight: normal;
+}
+
+.web-cites a {
+	color: var(--blue);
+	text-decoration: none;
+}
+
+.chat-web-pages {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: calc(12rem / 14);
+	line-height: 1.6;
+}
+
+.chat-web-pages a {
+	color: var(--blue);
+}
+
+.chat-web-pages span {
+	margin-left: 6px;
+	color: var(--muted);
+}
+
+.chat-web-pages .web-ref {
+	margin: 0 6px 0 0;
 }
 
 .chat-caret {

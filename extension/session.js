@@ -10,6 +10,13 @@ export const PENDING = "pending:";
 export const ERROR = "error:";
 /** @type {string} The reader's place: { analyzedAt, scrollTop, open }. */
 export const VIEW = "view:";
+/**
+ * @type {string} The question's conversation, kept through reanalysis:
+ * { turns, answers, pending?, failed? }. Each turn names the analysis it was
+ * answered against (analyzedAt); answers holds those analyses' answer lists,
+ * by analyzedAt, so earlier turns' answer numbers can be mapped into the
+ * current analysis.
+ */
 export const FOLLOW_UP = "follow-up:";
 export const PAGE_QUOTE = "page-quote:";
 /**
@@ -20,9 +27,7 @@ export const PAGE_QUOTE = "page-quote:";
  */
 export const READING = "reading:";
 
-/** Each version of a question's analysis has its own conversation and sources. */
-export const followUpKey = ({ questionId, analyzedAt }) =>
-	`${FOLLOW_UP}${questionId}:${analyzedAt}`;
+export const followUpKey = (questionId) => FOLLOW_UP + questionId;
 
 /** Question IDs stored under a prefix. */
 export const idsUnder = (items, prefix) =>

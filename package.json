@@ -5,7 +5,7 @@
 		"start": "node --env-file-if-exists=.env server/src/index.js",
 		"check": "biome check .",
 		"format": "biome check --write .",
-		"test": "node --test",
+		"test": "node --test 'test/**/*.test.js'",
 		"package": "node scripts/package.js",
 		"vendor": "esbuild node_modules/zod/index.js --bundle --format=esm --minify --legal-comments=none --outfile=extension/vendor/zod.js"
 	},

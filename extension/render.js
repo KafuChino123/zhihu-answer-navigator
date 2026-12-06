@@ -188,19 +188,35 @@ export function answerLink(answer, label, className = "") {
 
 export function renderCitations(ids, answers) {
 	if (ids.length === 0) return el("span");
-	const shown = ids.slice(0, MAX_INLINE_CITES).map((id) => {
-		const index = answers.findIndex((answer) => answer.id === id);
-		const answer = answers[index];
-		const link = answerLink(answer, String(index + 1), "cite");
-		link.ariaLabel = `查看原回答 ${index + 1}`;
-		link.title = answer.excerpt.slice(0, 120);
-		return link;
+	return citationRun(
+		ids.map((id) => {
+			const index = answers.findIndex((answer) => answer.id === id);
+			const answer = answers[index];
+			const link = answerLink(answer, String(index + 1), "cite");
+			link.ariaLabel = `查看原回答 ${index + 1}`;
+			link.title = answer.excerpt.slice(0, 120);
+			return link;
+		}),
+		{ className: "cites" },
+	);
+}
+
+/** Answer numbers from a replaced analysis: kept for reading, opening nothing. */
+export function renderStaleCitations(numbers) {
+	return citationRun(numbers.map(String), {
+		className: "cites is-stale",
+		title: "重新分析之前的回答编号，不再链接到回答",
 	});
-	const rest = ids.length - shown.length;
+}
+
+/** A run of citations, cut to the first few with a count of the rest. */
+function citationRun(items, props) {
+	const shown = items.slice(0, MAX_INLINE_CITES);
+	const rest = items.length - shown.length;
 	return el(
 		"sup",
-		{ className: "cites" },
-		...shown.flatMap((link, index) => (index === 0 ? [link] : [",", link])),
+		props,
+		...shown.flatMap((item, index) => (index === 0 ? [item] : [",", item])),
 		...(rest > 0
 			? [el("span", { title: `另有 ${rest} 条回答` }, ` +${rest}`)]
 			: []),
