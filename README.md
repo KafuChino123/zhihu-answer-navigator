@@ -1,6 +1,6 @@
 # 知乎观点导航 Zhihu Viewpoint Navigator
 
-A Chrome side panel for Zhihu question pages. It samples up to 30 answer summaries from the Zhihu Open API, groups them into viewpoints with one DeepSeek call, and links every point back to the original answers.
+A Chrome side panel for Zhihu question pages. It samples up to 30 answer summaries from the Zhihu Open API, has one DeepSeek call classify the question (viewpoints, recommendations, methods, experiences, or explanations), write a short summary, and group the answers, linking every sentence back to the original answers. Results are kept per question for the browser session, so switching tabs never loses them.
 
 ## Setup
 

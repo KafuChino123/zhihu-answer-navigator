@@ -3,6 +3,17 @@
 	"questionId": "0",
 	"questionUrl": "https://www.zhihu.com/question/0",
 	"analyzedCount": 8,
+	"type": "viewpoints",
+	"summary": [
+		{
+			"text": "【示例】回答分成「先租房」和「尽早买房」两派，人数相当，分歧明显。",
+			"sourceAnswerIds": ["1", "2", "4", "5"]
+		},
+		{
+			"text": "【示例】也有回答认为答案取决于所在城市的租售比。",
+			"sourceAnswerIds": ["6", "7"]
+		}
+	],
 	"groups": [
 		{
 			"title": "先租房，保留流动性",

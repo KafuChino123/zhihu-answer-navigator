@@ -2,7 +2,7 @@ import { serve } from "@hono/node-server";
 import { createApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { AppError } from "./errors.js";
-import { createDeepSeekClient, groupViewpoints } from "./model.js";
+import { analyzeAnswers, createDeepSeekClient } from "./model.js";
 import { fetchAnswerPage } from "./zhihu.js";
 
 const config = loadConfig();
@@ -30,8 +30,8 @@ function getAnalyzer() {
 	analyzer = {
 		fetchPage: (questionId, offset) =>
 			fetchAnswerPage(secret, questionId, offset),
-		groupViewpoints: (userMessage) =>
-			groupViewpoints(
+		analyzeAnswers: (userMessage) =>
+			analyzeAnswers(
 				client,
 				{
 					model: config.ANALYZE_MODEL,

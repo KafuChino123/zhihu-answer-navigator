@@ -1,12 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { Hono } from "hono";
 import { z } from "zod";
-import { AppError } from "./errors.js";
 import {
 	buildUserMessage,
 	selectEvidence,
-	validateGroups,
-} from "./viewpoints.js";
+	validateAnalysis,
+} from "./analysis.js";
+import { AppError } from "./errors.js";
 import { canonicalQuestionUrl, collectSample } from "./zhihu.js";
 
 const MAX_TITLE_CHARS = 200;
@@ -22,7 +22,7 @@ const AnalyzeRequestSchema = z.object({
 /**
  * @typedef {object} Analyzer
  * @property {(questionId: string, offset: number) => Promise<import("./zhihu.js").AnswerPage>} fetchPage
- * @property {(userMessage: string) => Promise<import("./viewpoints.js").Groups>} groupViewpoints
+ * @property {(userMessage: string) => Promise<import("./analysis.js").Analysis>} analyzeAnswers
  */
 
 /**
@@ -62,17 +62,17 @@ export function createApp(config, getAnalyzer) {
 		);
 		const evidence = selectEvidence(records);
 		const questionUrl = canonicalQuestionUrl(questionId);
-		const groups = await analyzer.groupViewpoints(
+		const analysis = await analyzer.analyzeAnswers(
 			buildUserMessage({ questionTitle, questionUrl, evidence }),
 		);
-		validateGroups(groups, new Set(evidence.map((record) => record.id)));
+		validateAnalysis(analysis, new Set(evidence.map((record) => record.id)));
 
 		return c.json({
 			provenance: "live",
 			questionId,
 			questionUrl,
 			analyzedCount: evidence.length,
-			groups,
+			...analysis,
 			answers: evidence,
 		});
 	});

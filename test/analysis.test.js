@@ -1,0 +1,113 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+	parseAnalysis,
+	selectEvidence,
+	validateAnalysis,
+} from "../server/src/analysis.js";
+
+const sample = new Set(["1", "2", "3"]);
+
+const group = (overrides = {}) => ({
+	title: "观点",
+	points: [{ text: "理由", sourceAnswerIds: ["1"] }],
+	answerIds: ["1", "2"],
+	...overrides,
+});
+
+const analysis = (overrides = {}) => ({
+	type: "viewpoints",
+	summary: [{ text: "多数回答认为……", sourceAnswerIds: ["1", "3"] }],
+	groups: [
+		group(),
+		group({
+			answerIds: ["2", "3"],
+			points: [{ text: "另一理由", sourceAnswerIds: ["2", "3"] }],
+		}),
+	],
+	...overrides,
+});
+
+test("accepts an analysis grounded in the sample", () => {
+	validateAnalysis(analysis(), sample);
+});
+
+test("rejects ungrounded summaries", () => {
+	const cases = {
+		"no summary": [],
+		"too many sentences": Array(4).fill({ text: "句", sourceAnswerIds: ["1"] }),
+		"blank sentence": [{ text: "  ", sourceAnswerIds: ["1"] }],
+		"sentence without sources": [{ text: "句", sourceAnswerIds: [] }],
+		"sentence cites invented ID": [{ text: "句", sourceAnswerIds: ["999"] }],
+	};
+	for (const [name, summary] of Object.entries(cases)) {
+		assert.throws(
+			() => validateAnalysis(analysis({ summary }), sample),
+			{ code: "model_invalid" },
+			name,
+		);
+	}
+});
+
+test("rejects groups with invented or mismatched answer IDs", () => {
+	const cases = {
+		"invented member": [group({ answerIds: ["1", "999"] })],
+		"point cites outside its group": [
+			group({ points: [{ text: "理由", sourceAnswerIds: ["3"] }] }),
+		],
+		"point without sources": [
+			group({ points: [{ text: "理由", sourceAnswerIds: [] }] }),
+		],
+		"duplicate member": [group({ answerIds: ["1", "1"] })],
+		"empty group": [group({ answerIds: [] })],
+		"blank title": [group({ title: " " })],
+		"too many points": [
+			group({
+				points: Array(4).fill({ text: "理由", sourceAnswerIds: ["1"] }),
+			}),
+		],
+		"too many groups": Array(9).fill(group()),
+		"no groups": [],
+	};
+	for (const [name, groups] of Object.entries(cases)) {
+		assert.throws(
+			() => validateAnalysis(analysis({ groups }), sample),
+			{ code: "model_invalid" },
+			name,
+		);
+	}
+});
+
+test("selects only the excerpts that fit the input budget", () => {
+	const records = Array.from({ length: 50 }, (_, i) => ({
+		id: String(i),
+		excerpt: "字".repeat(1000),
+		url: `https://www.zhihu.com/question/1/answer/${i}`,
+	}));
+	const evidence = selectEvidence(records);
+	assert.equal(evidence.length, 37);
+	assert.ok(evidence.every((record) => record.excerpt.length === 800));
+});
+
+test("parses the model's JSON reply", () => {
+	const reply = analysis({ type: "recommendations" });
+	assert.deepEqual(parseAnalysis(JSON.stringify(reply)), reply);
+});
+
+test("rejects blank, non-JSON, or misshaped replies", () => {
+	const { summary, groups } = analysis();
+	for (const content of [
+		null,
+		"   ",
+		"{not json",
+		JSON.stringify({ type: "debates", summary, groups }),
+		JSON.stringify({ type: "viewpoints", summary: ["一句话"], groups }),
+		JSON.stringify({ type: "viewpoints", groups }),
+	]) {
+		assert.throws(
+			() => parseAnalysis(content),
+			{ code: "model_invalid" },
+			content,
+		);
+	}
+});

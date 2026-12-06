@@ -1,6 +1,6 @@
 import OpenAI from "openai";
+import { parseAnalysis, SYSTEM_PROMPT } from "./analysis.js";
 import { AppError } from "./errors.js";
-import { parseGroups, SYSTEM_PROMPT } from "./viewpoints.js";
 
 const DEEPSEEK_BASE_URL = "https://api.deepseek.com";
 
@@ -10,15 +10,15 @@ export function createDeepSeekClient(apiKey) {
 }
 
 /**
- * Ask the configured DeepSeek model to group the evidence. One call per
+ * Ask the configured DeepSeek model to analyze the evidence. One call per
  * analysis.
  * @param {OpenAI} client
  * @param {{ model: string, reasoningEffort: "none" | "low" | "high" | "max" }} options
  *   `none` turns DeepSeek's thinking mode off.
  * @param {string} userMessage
- * @returns {Promise<import("./viewpoints.js").Groups>}
+ * @returns {Promise<import("./analysis.js").Analysis>}
  */
-export async function groupViewpoints(
+export async function analyzeAnswers(
 	client,
 	{ model, reasoningEffort },
 	userMessage,
@@ -46,7 +46,7 @@ export async function groupViewpoints(
 			502,
 		);
 	}
-	return parseGroups(choice.message.content);
+	return parseAnalysis(choice.message.content);
 }
 
 function apiError(cause) {

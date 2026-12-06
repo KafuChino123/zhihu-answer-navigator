@@ -10,16 +10,16 @@ const item = (id) => ({
 	Summary: `摘要 ${id}`,
 });
 
-function appWith(groups, env = {}) {
+function appWith(analysis, env = {}) {
 	const calls = { pages: [], messages: [] };
 	const analyzer = {
 		fetchPage: async (questionId, offset) => {
 			calls.pages.push([questionId, offset]);
 			return { Items: [item("1"), item("2")], Paging: { IsEnd: true } };
 		},
-		groupViewpoints: async (message) => {
+		analyzeAnswers: async (message) => {
 			calls.messages.push(message);
-			return groups;
+			return analysis;
 		},
 	};
 	return { app: createApp(loadConfig(env), () => analyzer), calls };
@@ -32,16 +32,20 @@ const post = (app, body) =>
 		body: JSON.stringify(body),
 	});
 
-const validGroups = [
-	{
-		title: "观点",
-		points: [{ text: "理由", sourceAnswerIds: ["2"] }],
-		answerIds: ["2"],
-	},
-];
+const validAnalysis = {
+	type: "viewpoints",
+	summary: [{ text: "概括", sourceAnswerIds: ["1"] }],
+	groups: [
+		{
+			title: "观点",
+			points: [{ text: "理由", sourceAnswerIds: ["2"] }],
+			answerIds: ["2"],
+		},
+	],
+};
 
 test("rejects malformed question IDs without calling upstream", async () => {
-	const { app, calls } = appWith(validGroups);
+	const { app, calls } = appWith(validAnalysis);
 	for (const questionId of ["12a", "", "../1", 123]) {
 		const response = await post(app, { questionId });
 		assert.equal(response.status, 400);
@@ -50,8 +54,8 @@ test("rejects malformed question IDs without calling upstream", async () => {
 	assert.equal(calls.pages.length, 0);
 });
 
-test("returns grouped viewpoints with server-side source records", async () => {
-	const { app, calls } = appWith(validGroups);
+test("returns the analysis with server-side source records", async () => {
+	const { app, calls } = appWith(validAnalysis);
 	const response = await post(app, {
 		questionId: "123",
 		questionTitle: `  ${"长".repeat(500)}  `,
@@ -60,7 +64,9 @@ test("returns grouped viewpoints with server-side source records", async () => {
 	const body = await response.json();
 	assert.equal(body.provenance, "live");
 	assert.equal(body.analyzedCount, 2);
-	assert.deepEqual(body.groups, validGroups);
+	assert.equal(body.type, "viewpoints");
+	assert.deepEqual(body.summary, validAnalysis.summary);
+	assert.deepEqual(body.groups, validAnalysis.groups);
 	assert.deepEqual(
 		body.answers.map((answer) => answer.url),
 		[item("1").Url, item("2").Url],
@@ -78,14 +84,19 @@ test("returns grouped viewpoints with server-side source records", async () => {
 });
 
 test("rejects model output that cites answers outside the sample", async () => {
-	const { app } = appWith([{ ...validGroups[0], answerIds: ["2", "99"] }]);
+	const { app } = appWith({
+		...validAnalysis,
+		summary: [{ text: "概括", sourceAnswerIds: ["99"] }],
+	});
 	const response = await post(app, { questionId: "123" });
 	assert.equal(response.status, 502);
 	assert.equal((await response.json()).error.code, "model_invalid");
 });
 
 test("restricts the public demo to allowed questions", async () => {
-	const { app, calls } = appWith(validGroups, { ALLOWED_QUESTION_IDS: "123" });
+	const { app, calls } = appWith(validAnalysis, {
+		ALLOWED_QUESTION_IDS: "123",
+	});
 	const response = await post(app, { questionId: "456" });
 	assert.equal(response.status, 403);
 	assert.equal(calls.pages.length, 0);
