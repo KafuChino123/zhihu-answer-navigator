@@ -7,7 +7,7 @@ const TYPES = {
 	explanations: { label: "原因解释", unit: "种解释", heading: "主要解释" },
 };
 
-const MAX_INLINE_CITES = 6;
+const MAX_INLINE_CITES = 3;
 
 export const typeLabel = (type) => TYPES[type].label;
 
@@ -41,19 +41,30 @@ export function renderAnalysis({
 					rel: "noopener",
 					title: "查看原回答",
 				},
-				`#${indexById.get(id)}`,
+				String(indexById.get(id)),
 			),
 		);
 		const rest = ids.length - shown.length;
 		return el(
-			"span",
+			"sup",
 			{ className: "cites" },
-			...shown,
+			...shown.flatMap((link, i) => (i === 0 ? [link] : [",", link])),
 			...(rest > 0
-				? [el("span", { className: "more" }, `等 ${ids.length} 条`)]
+				? [el("span", { title: `另有 ${rest} 条回答` }, ` +${rest}`)]
 				: []),
 		);
 	};
+
+	// Cited sentences read as one paragraph, each followed by its sources.
+	const prose = (className, sentences) =>
+		el(
+			"p",
+			{ className },
+			...sentences.flatMap(({ text, sourceAnswerIds }) => [
+				text,
+				cites(sourceAnswerIds),
+			]),
+		);
 
 	const answerList = (ids) =>
 		el(
@@ -92,13 +103,7 @@ export function renderAnalysis({
 				),
 			),
 			shareBar(n / analyzedCount),
-			el(
-				"ul",
-				{ className: "points" },
-				...group.points.map((point) =>
-					el("li", {}, point.text, cites(point.sourceAnswerIds)),
-				),
-			),
+			prose("points", group.points),
 			el(
 				"details",
 				{},
@@ -132,14 +137,7 @@ export function renderAnalysis({
 					`基于 ${analyzedCount} 条回答摘要 · ${groups.length} ${vocab.unit}`,
 				),
 			),
-			el(
-				"p",
-				{ className: "summary" },
-				...summary.flatMap((sentence) => [
-					sentence.text,
-					cites(sentence.sourceAnswerIds),
-				]),
-			),
+			prose("summary", summary),
 		),
 		el("h2", { className: "section-title" }, vocab.heading),
 		...groups.map(groupCard),

@@ -158,10 +158,6 @@ button.secondary:hover {
 	line-height: 1.75;
 }
 
-.points li + li {
-	margin-top: 4px;
-}
-
 .section-title {
 	margin: 6px 0 0;
 	font-size: 13px;
@@ -220,26 +216,24 @@ button.secondary:hover {
 
 .points {
 	margin: 0;
-	padding-left: 18px;
+	line-height: 1.75;
 }
 
 .cites {
-	margin-left: 2px;
-	margin-right: 4px;
+	margin: 0 3px 0 1px;
+	font-size: 10px;
+	line-height: 0;
+	color: var(--muted);
 	white-space: nowrap;
 }
 
 .cite {
-	margin-left: 4px;
-	font-size: 12px;
 	color: var(--blue);
 	text-decoration: none;
 }
 
-.more {
-	margin-left: 4px;
-	font-size: 12px;
-	color: var(--muted);
+.cite:hover {
+	text-decoration: underline;
 }
 
 .group details,
