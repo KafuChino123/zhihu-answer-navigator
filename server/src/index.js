@@ -3,8 +3,10 @@ import { AppError } from "../../extension/core/errors.js";
 import { createAnalyzer } from "../../extension/core/pipeline.js";
 import { createApp } from "./app.js";
 import { loadConfig } from "./config.js";
+import { openHistory } from "./history.js";
 
 const config = loadConfig();
+const history = openHistory(config.HISTORY_DB_PATH);
 
 let analyzer;
 function getAnalyzer() {
@@ -35,7 +37,10 @@ function getAnalyzer() {
 }
 
 serve(
-	{ fetch: createApp(config, getAnalyzer).fetch, port: config.PORT },
+	{
+		fetch: createApp(config, getAnalyzer, { history }).fetch,
+		port: config.PORT,
+	},
 	(info) => {
 		const mode = config.ANALYZE_FIXTURE
 			? `fixture ${config.ANALYZE_FIXTURE}`

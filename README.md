@@ -1,8 +1,8 @@
 # 山竹 - 知乎观点导航 Zhihu Answer Navigator
 
-A Chrome side panel for Zhihu question pages. It samples up to 50 answer summaries from the Zhihu Open API, has one DeepSeek call classify the question (knowledge, recommendations, methods, experiences, explanations, evaluations, or stances), write its own calibrated judgment, and group the answers, linking every sentence back to the original answers. Results are kept per question for the browser session, so switching tabs never loses them.
+A Chrome side panel for Zhihu question pages. It samples up to 50 answer summaries from the Zhihu Open API, has one DeepSeek call classify the question (knowledge, recommendations, methods, experiences, explanations, evaluations, or stances), write its own calibrated judgment, and group the answers, linking every sentence back to the original answers. Results are kept per question; connecting a Zhihu account saves them beyond the browser session.
 
-After a live analysis, open **追问** at the bottom right. Send a message to scroll down to the conversation immediately below the AI judgment. Scroll up at any point to return to the judgment. Follow-ups use the same answer excerpts and link their references to the original answers. Use **引用当前回答** to attach the original answer you are viewing, or select text in the side panel or on the Zhihu page to quote it in your next message. Each question keeps its conversation in the current browser session, through **重新分析** too.
+After a live analysis, open **追问** at the bottom right. Send a message to scroll down to the conversation immediately below the AI judgment. Scroll up at any point to return to the judgment. Follow-ups use the same answer excerpts and link their references to the original answers. Use **引用当前回答** to attach the original answer you are viewing, or select text in the side panel or on the Zhihu page to quote it in your next message. Each question keeps its conversation through **重新分析**; connected accounts can restore it after signing in again.
 
 While **联网搜索** in the composer is on (the default for each question), a follow-up searches the web only when the answers can't settle a checkable fact, such as a figure, policy, date or recent event. Questions of opinion or experience are never searched. The reply first says what the answers cover, then a separate **联网补充** block adds only the missing part. Marks like 网1 follow the text each page supports and open the page in the current tab; the panel stays on the question until the tab returns to Zhihu; **参考网页** lists them. The block appears only once the supplement is complete and DeepSeek has cited pages for it; otherwise it says that nothing citable was found. Later follow-ups can explain what an earlier supplement showed, marked as found on the web earlier, without searching again; a fact it doesn't cover needs a new search. Turn **联网搜索** off to keep a reply to the answers alone.
 
@@ -10,7 +10,7 @@ By default a hosted backend runs the analysis, so readers need no setup. Readers
 
 ## Setup
 
-Requires Node.js 22+ and Chrome 142+.
+Requires Node.js 22.13+ and Chrome 142+.
 
 ```bash
 npm install
@@ -22,6 +22,10 @@ npm start              # http://localhost:8787
 | -------------------------- | ------------------------------------------------------------------- |
 | `ZHIHU_ACCESS_SECRET`      | Zhihu Open API Access Secret (`question_discovery` quota)           |
 | `DEEPSEEK_API_KEY`         | DeepSeek API key                                                    |
+| `ZHIHU_OAUTH_APP_ID`       | Zhihu OAuth application ID                                          |
+| `ZHIHU_OAUTH_APP_KEY`      | Zhihu OAuth application key, kept on the backend                    |
+| `ZHIHU_OAUTH_REDIRECT_URI` | Registered HTTPS callback ending in `/api/account/callback`         |
+| `HISTORY_DB_PATH`          | SQLite history file, default `data/history.sqlite`                  |
 | `ANALYZE_MODEL`            | DeepSeek model, `deepseek-flash` (default) or `deepseek-v4-pro`     |
 | `ANALYZE_REASONING_EFFORT` | DeepSeek thinking: `none` (default, off), `low`, `high`, or `max`   |
 | `PORT`                     | Backend port, default `8787`                                        |
@@ -29,7 +33,9 @@ npm start              # http://localhost:8787
 | `ANALYZE_FIXTURE`          | Path to a fixture response; skips Zhihu and the model               |
 | `TRUST_PROXY`              | `true` behind a reverse proxy, so rate limits use `X-Forwarded-For` |
 
-The backend caches each question's answers and result for an hour and merges concurrent analyses of the same question. **重新分析** runs the model again on the cached answers, without another Zhihu call. The conversation carries on: earlier turns stay for reading, their answer numbers grayed out and no longer opening answers (web links still open), and new follow-ups use the new result. A failed rerun leaves the earlier result in place. When the model's reply fails validation or the connection drops, the analysis asks again, up to 5 times, starting no new try after 2 minutes. Analysis and follow-up requests share a limit of 20 requests per client address every 10 minutes, and at most 5 of them may be **重新分析**. A hosted follow-up uses the cached analysis and calls DeepSeek once, or twice when it searches the web. When that analysis expires or the backend restarts, analyze the question again to start a conversation with the new result.
+The backend caches each question's answers and result for an hour and merges concurrent analyses of the same question. **重新分析** runs the model again on the cached answers, without another Zhihu call. The conversation carries on: earlier turns stay for reading, their answer numbers grayed out and no longer opening answers (web links still open), and new follow-ups use the new result. A failed rerun leaves the earlier result in place. When the model's reply fails validation or the connection drops, the analysis asks again, up to 5 times, starting no new try after 2 minutes. Analysis and follow-up requests share a limit of 20 requests per client address every 10 minutes, and at most 5 of them may be **重新分析**. A hosted follow-up uses the cached or saved analysis and calls DeepSeek once, or twice when it searches the web. Without a connected account, an expired analysis needs to be run again before following up.
+
+The avatar beside settings opens the Zhihu account and public favorites. After authorization, analyses and follow-ups are saved in the backend SQLite file and restored on sign-in; restored analyses can be used for follow-ups. Keep the database file on persistent server storage. Zhihu authorization must return the original `state`; a callback without it is rejected. The favorites API lists at most 50 folders, and content inside a folder is paginated. Articles and other non-question items can be opened but are not analyzed.
 
 To try the UI without credentials, run `ANALYZE_FIXTURE=fixtures/demo-analysis.json npm start`. The panel labels fixture results as sample data.
 

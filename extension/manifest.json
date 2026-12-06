@@ -29,7 +29,7 @@
 	"side_panel": {
 		"default_path": "sidepanel.html"
 	},
-	"permissions": ["sidePanel", "storage"],
+	"permissions": ["sidePanel", "storage", "identity"],
 	"host_permissions": [
 		"https://www.zhihu.com/*",
 		"https://shanzhu.chiran.top/*",

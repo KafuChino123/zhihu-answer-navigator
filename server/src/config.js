@@ -17,6 +17,12 @@ const ConfigSchema = z.object({
 		.transform((value) => value ?? "8787")
 		.pipe(z.coerce.number().int().positive()),
 	ZHIHU_ACCESS_SECRET: optional,
+	ZHIHU_OAUTH_APP_ID: optional,
+	ZHIHU_OAUTH_APP_KEY: optional,
+	ZHIHU_OAUTH_REDIRECT_URI: optional,
+	HISTORY_DB_PATH: optional.transform(
+		(value) => value ?? "data/history.sqlite",
+	),
 	DEEPSEEK_API_KEY: optional,
 	ANALYZE_MODEL: optional.transform((value) => value ?? DEFAULT_MODEL),
 	ANALYZE_REASONING_EFFORT: optional
