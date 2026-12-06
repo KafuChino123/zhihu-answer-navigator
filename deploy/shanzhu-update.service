@@ -1,0 +1,11 @@
+[Unit]
+Description=Update the 山竹 website download and backend from the latest GitHub Release
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/opt/shanzhu-update/shanzhu-update.env
+# The log sits with the other site logs, readable in 宝塔.
+ExecStart=/bin/sh -c '/usr/bin/node /opt/shanzhu-update/update.mjs >> /www/wwwlogs/shanzhu-update.log 2>&1'
+TimeoutStartSec=15min

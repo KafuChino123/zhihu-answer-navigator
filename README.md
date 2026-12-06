@@ -52,5 +52,15 @@ npm run check    # Biome lint + format check
 npm run format   # apply fixes
 npm test         # node:test
 npm run vendor   # rebuild extension/vendor/zod.js after upgrading zod
-npm run package  # dist/extension.zip
+npm run package  # dist/shanzhu-<version>.zip
 ```
+
+## Release
+
+1. Bump `version` in `extension/manifest.json` and merge to `main`.
+2. Tag it: `git tag v0.1.3 && git push upstream v0.1.3`. The Release workflow checks that the tag matches the manifest, runs the checks and tests, and publishes a GitHub Release with `shanzhu-<version>.zip`.
+3. Within ten minutes the server's updater (`deploy/update.mjs`, run by `deploy/shanzhu-update.timer`) picks it up:
+   - The zip goes into the website's `download/` folder, along with `latest.json` and a `shanzhu-latest.zip` link. The homepage reads `latest.json` for the link and version.
+   - `package.json`, `package-lock.json`, `server/`, `extension/core/` and `extension/vendor/` are taken from the tag's source, checked, swapped into the backend, and the 宝塔 Node project restarts. If the health check fails, the previous files go back. `.env` and `node_modules` are kept, and dependencies reinstall only when the lockfile changes.
+
+On the server, the log is `/www/wwwlogs/shanzhu-update.log`. `systemctl start shanzhu-update` checks now, and `node /opt/shanzhu-update/update.mjs --force` redoes the latest release.
