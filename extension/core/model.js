@@ -223,7 +223,7 @@ export async function* streamText(
 
 /**
  * DeepSeek's citations as UTF-16 ranges of `text`, titled and named the way
- * the search found the page. Citations outside the text or of non-web URLs are
+ * the search found the page. Citations outside the text or of malformed or non-web URLs are
  * dropped.
  */
 function toCitations(text, cited, read) {
@@ -234,9 +234,10 @@ function toCitations(text, cited, read) {
 	const citations = new Map();
 	for (const { url, title, start_index, end_index } of cited) {
 		const key = `${start_index}:${end_index}:${url}`;
+		const parsed = URL.canParse(url) && new URL(url);
 		if (
 			citations.has(key) ||
-			!/^https?:\/\//.test(url) ||
+			!["http:", "https:"].includes(parsed.protocol) ||
 			start_index >= end_index ||
 			end_index >= offsets.length
 		) {
@@ -254,7 +255,7 @@ function toCitations(text, cited, read) {
 					(name) => name && name !== url && !name.includes("<"),
 				) ??
 				site ??
-				new URL(url).hostname,
+				parsed.hostname,
 			...(site && { site }),
 		});
 	}

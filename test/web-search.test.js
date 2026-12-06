@@ -106,6 +106,15 @@ test("searches the web only for what the reply marks as missing", async () => {
 	const events = await collect(askFollowUp(options, analysis, request));
 
 	assert.equal(deltas(events), "这次分析没有覆盖首付比例。\n");
+	// The held-back supplement still sends a sign of life for each piece.
+	const afterSearch = events.slice(
+		events.findLastIndex((event) => event.type === "search") + 1,
+		-2,
+	);
+	assert.deepEqual(afterSearch, [
+		{ type: "web_writing" },
+		{ type: "web_writing" },
+	]);
 	assert.deepEqual(
 		events.filter((event) => event.type === "search"),
 		[
@@ -241,6 +250,8 @@ test("maps citation offsets from code points to the reply's text", async () => {
 				["https://b.example/down", "首付新规", 11, 18],
 				["https://c.example/", "https://c.example/", 0, 99],
 				["ftp://d.example/", "不是网页", 0, 2],
+				// Passes a prefix check, but no URL parser takes it.
+				["https://[bad", "https://[bad", 0, 2],
 			],
 		});
 	const [done] = (

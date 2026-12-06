@@ -148,6 +148,7 @@ const webNote = (text) => JSON.stringify({ earlierWebSupplement: text });
  * @typedef {import("./model.js").Citation} Citation
  * @typedef {{ type: "delta", text: string }
  *   | { type: "search", queries: string[] }
+ *   | { type: "web_writing" }
  *   | { type: "web_done", text: string, citations: Citation[], truncated: boolean }
  *   | { type: "web_failed", message: string }
  *   | { type: "done", truncated: boolean }} FollowUpEvent
@@ -234,8 +235,12 @@ async function* supplement(options, gap) {
 			},
 		)) {
 			if (event.type === "search") yield event;
-			else if (event.type === "delta") text += event.text;
-			else if (event.citations.length === 0) {
+			else if (event.type === "delta") {
+				text += event.text;
+				// Held back, the text sends nothing; this keeps the stream, and
+				// the extension worker reading it, active meanwhile.
+				yield { type: "web_writing" };
+			} else if (event.citations.length === 0) {
 				yield {
 					type: "web_failed",
 					message: "没有找到能引用的网页，这部分没有补充。",
