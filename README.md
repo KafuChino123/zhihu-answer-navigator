@@ -27,7 +27,7 @@ npm start              # http://localhost:8787
 | `ANALYZE_FIXTURE`          | Path to a fixture response; skips Zhihu and the model               |
 | `TRUST_PROXY`              | `true` behind a reverse proxy, so rate limits use `X-Forwarded-For` |
 
-The backend caches each question's answers and result for an hour and merges concurrent analyses of the same question. **重新分析** runs the model again on the cached answers, without another Zhihu call. When the model's reply fails validation or the connection drops, the analysis asks again, up to 5 times. Analysis and follow-up requests share a limit of 20 requests per client address every 10 minutes. A hosted follow-up uses the cached analysis and calls DeepSeek once. When that analysis expires or the backend restarts, analyze the question again to start a conversation with the new result.
+The backend caches each question's answers and result for an hour and merges concurrent analyses of the same question. **重新分析** runs the model again on the cached answers, without another Zhihu call. Readers still on an earlier result keep following up on it, and a failed rerun leaves the earlier result in place. When the model's reply fails validation or the connection drops, the analysis asks again, up to 5 times. Analysis and follow-up requests share a limit of 20 requests per client address every 10 minutes. A hosted follow-up uses the cached analysis and calls DeepSeek once. When that analysis expires or the backend restarts, analyze the question again to start a conversation with the new result.
 
 To try the UI without credentials, run `ANALYZE_FIXTURE=fixtures/demo-analysis.json npm start`. The panel labels fixture results as sample data.
 

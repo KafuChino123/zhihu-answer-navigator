@@ -196,6 +196,58 @@ test("shares an analysis in progress with a fresh request", async () => {
 	assert.equal(calls.messages.length, 1);
 });
 
+/** Analyses told apart by their judgment, one per model call. */
+function numberedAnalyses({ failOn } = {}) {
+	let runs = 0;
+	return async () => {
+		runs += 1;
+		if (runs === failOn) throw new Error("upstream down");
+		// Keeps analyzedAt distinct between runs.
+		await new Promise((resolve) => setTimeout(resolve, 2));
+		return {
+			...validAnalysis,
+			judgment: [{ text: `判断 ${runs}`, sourceAnswerIds: ["1"] }],
+		};
+	};
+}
+
+const followUp = (app, analyzedAt) =>
+	post(
+		app,
+		{ questionId: "123", analyzedAt, question: "展开理由", turns: [] },
+		{ path: "/api/follow-up" },
+	);
+
+test("a fresh analysis for one reader keeps another reader's conversation going", async () => {
+	const { app, calls } = appWith(numberedAnalyses());
+	const shared = await (await post(app, { questionId: "123" })).json();
+	const fresh = await (
+		await post(app, { questionId: "123", fresh: true }, { address: "10.0.0.2" })
+	).json();
+	assert.notEqual(fresh.analyzedAt, shared.analyzedAt);
+
+	for (const { analyzedAt, judgment } of [shared, fresh]) {
+		const response = await followUp(app, analyzedAt);
+		assert.equal(response.status, 200);
+		await response.text();
+		assert.deepEqual(calls.followUps.at(-1).analysis.judgment, judgment);
+	}
+});
+
+test("a failed fresh analysis leaves the previous one in place", async () => {
+	const { app, calls } = appWith(numberedAnalyses({ failOn: 2 }));
+	const shared = await (await post(app, { questionId: "123" })).json();
+	const failed = await post(app, { questionId: "123", fresh: true });
+	assert.equal(failed.status, 500);
+
+	const later = await (await post(app, { questionId: "123" })).json();
+	assert.equal(later.analyzedAt, shared.analyzedAt);
+	assert.equal(calls.messages.length, 2);
+	const response = await followUp(app, shared.analyzedAt);
+	assert.equal(response.status, 200);
+	await response.text();
+});
+
 test("does not cache a failed analysis", async () => {
 	let attempts = 0;
 	const { app } = appWith(async () => {

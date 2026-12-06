@@ -38,6 +38,9 @@ export function createApp(config, getAnalyzer) {
 	const app = new Hono();
 	const samples = createCache(CACHE_TTL_MS);
 	const analyses = createCache(CACHE_TTL_MS);
+	// Every version a reader was given, by question and analyzedAt, so one
+	// reader's fresh analysis doesn't end another reader's conversation.
+	const versions = createCache(CACHE_TTL_MS);
 
 	const limit = rateLimiter({
 		windowMs: RATE_WINDOW_MS,
@@ -78,20 +81,23 @@ export function createApp(config, getAnalyzer) {
 			);
 		}
 		const { questionId, fresh } = question;
-		return c.json(
-			await analyses.get(
-				questionId,
-				async () =>
-					analyzeSample(
-						getAnalyzer(),
-						question,
-						await samples.get(questionId, () =>
-							fetchSample(getAnalyzer(), questionId),
-						),
+		const analysis = await analyses.get(
+			questionId,
+			async () =>
+				analyzeSample(
+					getAnalyzer(),
+					question,
+					await samples.get(questionId, () =>
+						fetchSample(getAnalyzer(), questionId),
 					),
-				{ fresh },
-			),
+				),
+			{ fresh },
 		);
+		await versions.get(
+			versionKey(questionId, analysis.analyzedAt),
+			async () => analysis,
+		);
+		return c.json(analysis);
 	});
 
 	app.post("/api/follow-up", async (c) => {
@@ -102,8 +108,10 @@ export function createApp(config, getAnalyzer) {
 			throw new AppError("invalid_request", "追问内容或分析记录无效。", 400);
 		}
 		const request = parsed.data;
-		const analysis = await analyses.find(request.questionId);
-		if (!analysis || analysis.analyzedAt !== request.analyzedAt) {
+		const analysis = await versions.find(
+			versionKey(request.questionId, request.analyzedAt),
+		);
+		if (!analysis) {
 			throw new AppError(
 				"analysis_expired",
 				"这次分析已过期，请重新分析后再追问。",
@@ -206,9 +214,11 @@ export function createApp(config, getAnalyzer) {
 	return app;
 }
 
+const versionKey = (questionId, analyzedAt) => `${questionId}:${analyzedAt}`;
+
 /**
  * Results by key for `ttlMs`. Concurrent requests for a key share one run, and
- * a failed run is not kept.
+ * a failed run is not kept: the value it was replacing, if any, comes back.
  */
 function createCache(ttlMs) {
 	const entries = new Map();
@@ -219,7 +229,7 @@ function createCache(ttlMs) {
 		},
 		/**
 		 * The cached value, or a new run. A run in progress is always shared;
-		 * fresh replaces a finished value.
+		 * fresh starts a new run in place of a finished value.
 		 */
 		get(key, run, { fresh = false } = {}) {
 			const now = Date.now();
@@ -235,7 +245,9 @@ function createCache(ttlMs) {
 					entry.settled = true;
 				},
 				() => {
-					if (entries.get(key) === entry) entries.delete(key);
+					if (entries.get(key) !== entry) return;
+					if (hit) entries.set(key, hit);
+					else entries.delete(key);
 				},
 			);
 			return entry.promise;
