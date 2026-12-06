@@ -313,8 +313,8 @@ export function createFollowUpPanel(send, findAuthor) {
 		);
 	}
 
-	function fillReply(body, text, { streaming = false, truncated = false }) {
-		if (!text.trim()) {
+	function fillReply(body, { text, truncated = false, web }, streaming) {
+		if (!text.trim() && !web) {
 			body.replaceChildren(
 				el(
 					"span",
@@ -340,22 +340,91 @@ export function createFollowUpPanel(send, findAuthor) {
 				),
 			),
 		);
-		if (streaming)
+		if (streaming && !web && paragraphs.length)
 			paragraphs.at(-1).append(el("span", { className: "chat-caret" }));
 		if (truncated) {
 			paragraphs.push(
 				el("p", { className: "chat-note" }, "回复较长，已在这里截断。"),
 			);
 		}
-		body.replaceChildren(...paragraphs);
+		body.replaceChildren(
+			...paragraphs,
+			...(web ? [webView(web, streaming)] : []),
+		);
+	}
+
+	/** What the web search added, set apart from the reply drawn from Zhihu. */
+	function webView(web, streaming) {
+		const paragraphs = web.text
+			.split(/\n\s*\n/)
+			.map((paragraph) => paragraph.trim())
+			.filter(Boolean)
+			.map((paragraph) => el("p", {}, paragraph));
+		if (streaming && !web.pages && !web.error) {
+			if (paragraphs.length) {
+				paragraphs.at(-1).append(el("span", { className: "chat-caret" }));
+			} else {
+				paragraphs.push(
+					el(
+						"p",
+						{ className: "chat-note" },
+						web.queries.length
+							? `正在搜索：${web.queries.join("；")}`
+							: "正在联网搜索……",
+					),
+				);
+			}
+		}
+		if (web.error) {
+			paragraphs.push(el("p", { className: "chat-note" }, web.error));
+		}
+		if (web.truncated) {
+			paragraphs.push(
+				el("p", { className: "chat-note" }, "补充较长，已在这里截断。"),
+			);
+		}
+		return el(
+			"section",
+			{ className: "chat-web" },
+			el(
+				"p",
+				{ className: "chat-web-label" },
+				"联网补充",
+				el("span", {}, "来自网页搜索，不是知乎回答"),
+			),
+			...paragraphs,
+			...(web.pages?.length
+				? [
+						el("p", { className: "chat-web-label" }, "参考网页"),
+						el(
+							"ol",
+							{ className: "chat-web-pages" },
+							...web.pages.map(({ url, title, site }) =>
+								el(
+									"li",
+									{},
+									el(
+										"a",
+										{
+											href: url,
+											target: "_blank",
+											rel: "noopener",
+											title: url,
+										},
+										title,
+									),
+									...(site ? [el("span", {}, site)] : []),
+								),
+							),
+						),
+					]
+				: []),
+		);
 	}
 
 	function turnView(turn, streaming) {
 		const reply = el("div", { className: "chat-reply" });
-		fillReply(reply, turn.reply?.text ?? turn.text ?? "", {
-			streaming,
-			truncated: turn.reply?.truncated,
-		});
+		fillReply(reply, turn.reply ?? turn, streaming);
 		const view = el(
 			"li",
 			{ className: "chat-turn" },
@@ -391,7 +460,7 @@ export function createFollowUpPanel(send, findAuthor) {
 		}
 		if (chat?.pending) {
 			if (pendingView) {
-				fillReply(pendingView.reply, chat.pending.text, { streaming: true });
+				fillReply(pendingView.reply, chat.pending, true);
 			} else {
 				pendingView = turnView(chat.pending, true);
 				thread.append(pendingView);

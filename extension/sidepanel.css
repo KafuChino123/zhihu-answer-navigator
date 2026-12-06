@@ -339,6 +339,47 @@ details summary {
 	font-size: calc(12rem / 14);
 }
 
+.chat-web {
+	margin-top: 0.75em;
+	padding-left: 10px;
+	border-left: 2px solid var(--line);
+}
+
+.chat-reply .chat-web:first-child {
+	margin-top: 0;
+}
+
+.chat-web-label {
+	color: var(--muted);
+	font-size: calc(12rem / 14);
+	font-weight: 600;
+}
+
+.chat-reply .chat-web-label {
+	margin-bottom: 0.25em;
+}
+
+.chat-web-label span {
+	margin-left: 6px;
+	font-weight: normal;
+}
+
+.chat-web-pages {
+	margin: 0;
+	padding-left: 1.4em;
+	font-size: calc(12rem / 14);
+	line-height: 1.6;
+}
+
+.chat-web-pages a {
+	color: var(--blue);
+}
+
+.chat-web-pages span {
+	margin-left: 6px;
+	color: var(--muted);
+}
+
 .chat-caret {
 	display: inline-block;
 	width: 2px;

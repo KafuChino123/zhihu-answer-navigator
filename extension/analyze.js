@@ -135,8 +135,8 @@ export async function followUp({
 		const turns = chat?.turns ?? [];
 		// Authors only label the quotes for the reader; the model never sees them.
 		const asked = { question, answerId, author, quote };
-		const save = (text) =>
-			store.set({ [key]: { turns, pending: { ...asked, text } } });
+		const save = (text, web) =>
+			store.set({ [key]: { turns, pending: { ...asked, text, web } } });
 		await save("");
 		try {
 			const request = {
@@ -150,23 +150,47 @@ export async function followUp({
 				: streamHosted(request);
 			let text = "";
 			let truncated = false;
+			/** @type {{ queries: string[], text: string, pages?: object[], truncated?: boolean, error?: string } | undefined} */
+			let web;
 			let savedAt = 0;
 			for await (const event of events) {
-				if (event.type === "done") {
-					truncated = event.truncated;
-					continue;
+				switch (event.type) {
+					case "delta":
+						text += event.text;
+						break;
+					case "search":
+						web ??= { queries: [], text: "" };
+						web.queries.push(...event.queries);
+						break;
+					case "web":
+						web.text += event.text;
+						break;
+					case "web_done":
+						web.pages = event.pages;
+						web.truncated = event.truncated;
+						break;
+					case "web_failed":
+						// A supplement without pages behind it is not shown.
+						web.text = "";
+						web.error = event.message;
+						break;
+					case "done":
+						truncated = event.truncated;
+						break;
 				}
-				text += event.text;
 				if (Date.now() - savedAt >= PROGRESS_INTERVAL_MS) {
 					savedAt = Date.now();
-					await save(text);
+					await save(text, web);
 				}
 			}
 			text = text.trim();
-			if (!text) throw new Error("模型没有返回回复，请重试。");
+			if (web) web.text = web.text.trim();
+			if (!text && !web?.text) {
+				throw new Error(web?.error ?? "模型没有返回回复，请重试。");
+			}
 			await store.set({
 				[key]: {
-					turns: [...turns, { ...asked, reply: { text, truncated } }],
+					turns: [...turns, { ...asked, reply: { text, truncated, web } }],
 				},
 			});
 		} catch (error) {
