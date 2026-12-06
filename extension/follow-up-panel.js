@@ -54,7 +54,21 @@ export function createFollowUpPanel(send, findAuthor) {
 			if (!form.contains(document.activeElement)) foldIfEmpty();
 		},
 	});
-	const chips = el("div", { className: "chat-chips" }, quoteChip);
+	const close = el(
+		"button",
+		{
+			type: "button",
+			className: "chat-close",
+			ariaLabel: "收起追问",
+			title: "收起追问（Esc）",
+			onclick: () => {
+				setExpanded(false);
+				launch.focus({ preventScroll: true });
+			},
+		},
+		"×",
+	);
+	const toolbar = el("div", { className: "chat-toolbar" }, quoteChip, close);
 	const status = el("p", {
 		className: "chat-error",
 		role: "alert",
@@ -63,7 +77,7 @@ export function createFollowUpPanel(send, findAuthor) {
 	const form = el(
 		"form",
 		{ className: "chat-composer" },
-		chips,
+		toolbar,
 		el("div", { className: "chat-field" }, input, submit),
 		status,
 	);
@@ -186,7 +200,7 @@ export function createFollowUpPanel(send, findAuthor) {
 	}
 
 	function updateChips() {
-		chips.hidden = !selected && !currentAnswer;
+		quoteChip.hidden = !selected && !currentAnswer;
 		quoteChip.classList.toggle("is-active", Boolean(selected));
 		quoteChip.textContent = selected ? quoteLabel(selected) : "引用当前回答";
 		quoteChip.title = selected

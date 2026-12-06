@@ -16,8 +16,12 @@
 	color: var(--text);
 }
 
+/* Chrome injects body { font-size: 75%; font-family: system-ui } into extension
+   pages; body text follows the root size like everything sized in rem. */
 body {
 	margin: 0;
+	font-family: inherit;
+	font-size: 1rem;
 }
 
 .hint {
