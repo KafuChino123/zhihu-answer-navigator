@@ -127,6 +127,7 @@ export function renderAnalysis(
 				`${vocab.label} · 基于 ${analyzedCount} 条回答摘要 · ${groups.length} ${vocab.unit}`,
 			),
 		),
+		...(followUp ? [followUp] : []),
 		el("h2", { className: "section-title" }, vocab.heading),
 		...groups.map(groupCard),
 		...(unassigned.length > 0
@@ -145,7 +146,6 @@ export function renderAnalysis(
 					),
 				]
 			: []),
-		...(followUp ? [followUp] : []),
 	];
 }
 

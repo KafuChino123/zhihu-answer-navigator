@@ -1,4 +1,5 @@
 import { MAX_FOLLOW_UP_LENGTH, MAX_QUOTE_LENGTH } from "./core/follow-up.js";
+import { scrollWithRebound } from "./panel-scroll.js";
 import { el, renderCitations } from "./render.js";
 import { followUpKey } from "./session.js";
 
@@ -41,18 +42,20 @@ export function createFollowUpPanel(send) {
 		hidden: true,
 		onclick: () => setQuote(),
 	});
-	const launch = el(
+	const quoteCurrent = el(
 		"button",
 		{
 			type: "button",
-			className: "follow-up-launch",
-			onclick: () => {
-				if (currentAnswer && !selected)
-					setQuote(currentAnswer.excerpt, currentAnswer.id);
-				openComposer();
-			},
+			className: "follow-up-quote-current",
+			hidden: true,
+			onclick: () => selectQuote(currentAnswer.excerpt, currentAnswer.id),
 		},
-		"继续追问",
+		"引用当前回答",
+	);
+	const launch = el(
+		"button",
+		{ type: "button", className: "follow-up-launch", onclick: openComposer },
+		"追问",
 	);
 	const collapse = el(
 		"button",
@@ -71,7 +74,13 @@ export function createFollowUpPanel(send) {
 	const form = el(
 		"form",
 		{ className: "follow-up-composer", hidden: true },
-		el("div", { className: "follow-up-toolbar" }, focus, collapse),
+		el(
+			"div",
+			{ className: "follow-up-toolbar" },
+			quoteCurrent,
+			focus,
+			collapse,
+		),
 		el("div", { className: "follow-up-field" }, input, submit),
 		status,
 	);
@@ -97,6 +106,8 @@ export function createFollowUpPanel(send) {
 	let currentAnswer;
 	let answers = [];
 	let sendingKey;
+	let followScroll;
+	let cancelScroll;
 	let analysisPending = false;
 	let textSelection;
 	const selectionAction = el(
@@ -131,6 +142,7 @@ export function createFollowUpPanel(send) {
 			? { quote: quote.slice(0, MAX_QUOTE_LENGTH), answerId }
 			: undefined;
 		focus.hidden = !selected;
+		quoteCurrent.hidden = !currentAnswer || Boolean(selected);
 		focus.textContent = selected ? `「${selected.quote}」 ×` : "";
 		focus.title = selected ? `移除引用：${selected.quote}` : "";
 	}
@@ -168,6 +180,30 @@ export function createFollowUpPanel(send) {
 	}
 	document.addEventListener("selectionchange", updateSelection);
 	document.addEventListener("scroll", updateSelection, { passive: true });
+
+	function stopFollowing() {
+		followScroll = undefined;
+		cancelScroll?.();
+	}
+	document.addEventListener("wheel", stopFollowing, { passive: true });
+	document.addEventListener("touchmove", stopFollowing, { passive: true });
+	document.addEventListener("pointerdown", stopFollowing);
+	document.addEventListener("keydown", (event) => {
+		if (event.target.closest?.("input, textarea, [contenteditable]")) return;
+		if (
+			[
+				"ArrowUp",
+				"ArrowDown",
+				"PageUp",
+				"PageDown",
+				"Home",
+				"End",
+				" ",
+			].includes(event.key)
+		) {
+			stopFollowing();
+		}
+	});
 
 	function setStatus(message, failed = false) {
 		status.textContent = message ?? "";
@@ -220,34 +256,30 @@ export function createFollowUpPanel(send) {
 				? followUpKey(nextEntry)
 				: undefined;
 		const changed = nextKey !== key;
-		const changedAnswer = currentAnswer?.id !== answer?.id;
 		entry = nextEntry;
 		key = nextKey;
 		currentAnswer = answer;
 		dock.hidden = !key;
-		launch.textContent = answer ? "追问当前回答" : "继续追问";
+		quoteCurrent.hidden = !currentAnswer || Boolean(selected);
 		analysisPending = busy;
 		answers = nextEntry?.result.answers ?? [];
 		if (changed) {
+			stopFollowing();
 			input.value = "";
 			setQuote();
 			selectionAction.hidden = true;
 			setExpanded(Boolean(chat?.turns.length || chat?.pending || chat?.failed));
 		}
-		if ((changed || changedAnswer) && !form.hidden && !input.value.trim()) {
-			setQuote(answer?.excerpt, answer?.id);
-		}
 		if (changed || displayedChat !== chat) {
 			// Follow a new reply only if the reader is still at the conversation.
 			const previousBottom =
 				thread.lastElementChild?.getBoundingClientRect().bottom;
+			const turnCompleted =
+				(chat?.turns.length ?? 0) > (displayedChat?.turns.length ?? 0);
 			const startingTurn =
-				key &&
-				sendingKey === key &&
-				!displayedChat?.pending &&
-				(chat?.pending ||
-					(chat?.turns.length ?? 0) > (displayedChat?.turns.length ?? 0));
+				!displayedChat?.pending && (chat?.pending || turnCompleted);
 			const readingLatest =
+				turnCompleted &&
 				displayedChat?.pending &&
 				previousBottom > 0 &&
 				previousBottom <= window.innerHeight + 48;
@@ -258,13 +290,21 @@ export function createFollowUpPanel(send) {
 				...turns.map(turnView),
 				...(chat?.pending ? [turnView(chat.pending)] : []),
 			);
-			if (!changed && (startingTurn || readingLatest)) {
-				requestAnimationFrame(() => {
-					const latest = thread.lastElementChild;
-					if (key !== nextKey || !latest) return;
-					const bottom = latest.getBoundingClientRect().bottom;
-					const clearance = dock.getBoundingClientRect().top - 12;
-					window.scrollBy({ top: bottom - clearance, behavior: "instant" });
+			if (
+				!changed &&
+				followScroll?.key === key &&
+				(startingTurn || readingLatest)
+			) {
+				const { firstTurn } = followScroll;
+				cancelScroll?.();
+				cancelScroll = scrollWithRebound(() => {
+					if (firstTurn)
+						return window.scrollY + transcript.getBoundingClientRect().top - 12;
+					const bottom = thread.lastElementChild.getBoundingClientRect().bottom;
+					return (
+						window.scrollY +
+						Math.max(0, bottom - dock.getBoundingClientRect().top + 12)
+					);
 				});
 			}
 			setStatus(
@@ -293,6 +333,7 @@ export function createFollowUpPanel(send) {
 		const targetKey = key;
 		const context = selected;
 		sendingKey = targetKey;
+		followScroll = { key: targetKey, firstTurn: !displayedChat?.turns.length };
 		input.value = "";
 		setQuote();
 		setDisabled();

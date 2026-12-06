@@ -13,13 +13,13 @@ main {
 
 .question .label {
 	margin: 0;
-	font-size: 12px;
+	font-size: calc(12rem / 14);
 	color: var(--muted);
 }
 
 .question h2 {
 	margin: 2px 0 0;
-	font-size: 15px;
+	font-size: calc(15rem / 14);
 }
 
 .status {
@@ -38,7 +38,7 @@ main {
 }
 
 .analyzed-at {
-	font-size: 12px;
+	font-size: calc(12rem / 14);
 	color: var(--muted);
 }
 
@@ -58,7 +58,7 @@ main {
 	border-radius: 4px;
 	background: #fff4e5;
 	color: #8a5300;
-	font-size: 12px;
+	font-size: calc(12rem / 14);
 }
 
 .overview {
@@ -77,8 +77,8 @@ main {
 .certainty {
 	padding: 0 8px;
 	border-radius: 10px;
-	font-size: 12px;
-	line-height: 20px;
+	font-size: calc(12rem / 14);
+	line-height: 1.6667;
 }
 
 .certainty.clear {
@@ -98,13 +98,13 @@ main {
 
 .meta {
 	margin: 6px 0 0;
-	font-size: 12px;
+	font-size: calc(12rem / 14);
 	color: var(--muted);
 }
 
 .overview-head h2 {
 	margin: 0;
-	font-size: 14px;
+	font-size: 1rem;
 }
 
 .judgment {
@@ -114,7 +114,7 @@ main {
 
 .section-title {
 	margin: 6px 0 0;
-	font-size: 13px;
+	font-size: calc(13rem / 14);
 	color: var(--muted);
 	font-weight: 600;
 }
@@ -134,7 +134,7 @@ main {
 .group h3 {
 	flex: 1;
 	margin: 0;
-	font-size: 14px;
+	font-size: 1rem;
 }
 
 .rank {
@@ -142,13 +142,13 @@ main {
 	border-radius: 9px;
 	background: var(--blue);
 	color: white;
-	font-size: 12px;
-	line-height: 18px;
+	font-size: calc(12rem / 14);
+	line-height: 1.5;
 	text-align: center;
 }
 
 .count {
-	font-size: 12px;
+	font-size: calc(12rem / 14);
 	color: var(--muted);
 	white-space: nowrap;
 }
@@ -175,7 +175,7 @@ main {
 
 .cites {
 	margin: 0 3px 0 1px;
-	font-size: 10px;
+	font-size: calc(10rem / 14);
 	line-height: 0;
 	color: var(--muted);
 	white-space: nowrap;
@@ -207,12 +207,12 @@ main {
 	padding: 8px 12px;
 	background: var(--surface);
 	color: var(--muted);
-	font-size: 12px;
+	font-size: calc(12rem / 14);
 }
 
 details summary {
 	padding: 6px 12px;
-	font-size: 12px;
+	font-size: calc(12rem / 14);
 	color: var(--muted);
 	cursor: pointer;
 }
@@ -227,7 +227,7 @@ details summary {
 }
 
 .answers .index {
-	font-size: 12px;
+	font-size: calc(12rem / 14);
 	color: var(--muted);
 }
 
@@ -237,7 +237,7 @@ details summary {
 }
 
 .answers a {
-	font-size: 12px;
+	font-size: calc(12rem / 14);
 	color: var(--blue);
 }
 
@@ -273,17 +273,12 @@ details summary {
 	display: flex;
 	align-items: center;
 	justify-content: flex-end;
+	gap: 6px;
 	margin-bottom: 4px;
 }
 
-.follow-up-toolbar:has(.follow-up-focus[hidden]) {
-	margin-bottom: 0;
-}
-
 .follow-up-collapse {
-	position: absolute;
-	top: -15px;
-	right: 8px;
+	flex: 0 0 24px;
 	width: 24px;
 	height: 24px;
 	padding: 0;
@@ -342,7 +337,7 @@ details summary {
 
 .follow-up-status {
 	margin: 5px 5px 0;
-	font-size: 12px;
+	font-size: calc(12rem / 14);
 }
 
 .follow-up-transcript {
@@ -352,7 +347,7 @@ details summary {
 
 .follow-up-transcript h2 {
 	margin: 0 0 10px;
-	font-size: 14px;
+	font-size: 1rem;
 }
 
 .follow-up-thread {
@@ -399,23 +394,25 @@ details summary {
 	padding-left: 8px;
 	border-left: 2px solid #9abef0;
 	color: #394e68;
-	font-size: 12px;
+	font-size: calc(12rem / 14);
 }
 
+.follow-up-quote-current,
 .follow-up-focus {
 	margin-right: auto;
-	max-width: calc(100% - 20px);
+	max-width: calc(100% - 30px);
 	padding: 2px 8px;
 	border-radius: 999px;
 	background: #edf4ff;
 	color: var(--blue-dark);
-	font-size: 12px;
+	font-size: calc(12rem / 14);
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
 .follow-up-collapse:hover,
+.follow-up-quote-current:hover,
 .follow-up-focus:hover {
 	background: #e5edf8;
 }
@@ -425,7 +422,7 @@ details summary {
 	z-index: 3;
 	padding: 5px 11px;
 	border-radius: 999px;
-	font-size: 12px;
+	font-size: calc(12rem / 14);
 	box-shadow: 0 3px 10px #152f5140;
 }
 
@@ -457,7 +454,7 @@ details summary {
 }
 
 .history-meta {
-	font-size: 12px;
+	font-size: calc(12rem / 14);
 	color: var(--muted);
 }
 
@@ -509,7 +506,7 @@ details summary {
 
 .settings-dialog h2 {
 	margin: 0;
-	font-size: 15px;
+	font-size: calc(15rem / 14);
 }
 
 .settings-dialog iframe {

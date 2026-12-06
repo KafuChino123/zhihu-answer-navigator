@@ -41,3 +41,23 @@ a {
 	display: flex;
 	gap: 8px;
 }
+
+.font-size-control {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: 10px;
+	align-items: center;
+}
+
+.font-size-control input {
+	width: 100%;
+	margin: 0;
+	padding: 0;
+	accent-color: var(--blue);
+}
+
+.font-size-control output {
+	min-width: 4em;
+	color: var(--muted);
+	text-align: right;
+}

@@ -14,6 +14,11 @@ import {
 	PENDING,
 	VIEW,
 } from "./session.js";
+import {
+	loadFontSize,
+	normalizeFontSize,
+	PANEL_FONT_SIZE,
+} from "./settings.js";
 
 const TOP = { scrollTop: 0, open: [] };
 
@@ -256,6 +261,16 @@ async function openQuestion(id) {
 function openAnswer(url) {
 	return chrome.tabs.update(activeTab.id, { url });
 }
+
+function applyFontSize(size) {
+	document.documentElement.style.fontSize = `${size}px`;
+}
+chrome.storage.local.onChanged.addListener((changes) => {
+	if (PANEL_FONT_SIZE in changes) {
+		applyFontSize(normalizeFontSize(changes[PANEL_FONT_SIZE].newValue));
+	}
+});
+applyFontSize(await loadFontSize());
 
 function setStatus(message, isError = false) {
 	statusEl.hidden = !message;

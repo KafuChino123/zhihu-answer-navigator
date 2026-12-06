@@ -2,9 +2,9 @@
 
 A Chrome side panel for Zhihu question pages. It samples up to 30 answer summaries from the Zhihu Open API, has one DeepSeek call classify the question (knowledge, recommendations, methods, experiences, explanations, evaluations, or stances), write its own calibrated judgment, and group the answers, linking every sentence back to the original answers. Results are kept per question for the browser session, so switching tabs never loses them.
 
-After a live analysis, open **继续追问** at the bottom right. Send a message to start a conversation below the grouped answers. Follow-ups use the same answer excerpts and link their references to the original answers. Open an original answer to follow up on that answer, or select text in the side panel or on the Zhihu page to quote it in your next message. Each analysis keeps its conversation in the current browser session.
+After a live analysis, open **追问** at the bottom right. Send a message to scroll down to the conversation immediately below the AI judgment. Scroll up at any point to return to the judgment. Follow-ups use the same answer excerpts and link their references to the original answers. Use **引用当前回答** to attach the original answer you are viewing, or select text in the side panel or on the Zhihu page to quote it in your next message. Each analysis keeps its conversation in the current browser session.
 
-By default a hosted backend runs the analysis, so readers need no setup. Readers can instead enter their own Zhihu Open Platform Access Secret and DeepSeek API key in the settings (the gear at the panel's top right, or **选项** in the toolbar icon's menu); the extension then calls both services directly. The keys stay in that browser's local storage.
+By default a hosted backend runs the analysis, so readers need no setup. Readers can instead enter their own Zhihu Open Platform Access Secret and DeepSeek API key in the settings (the gear at the panel's top right, or **选项** in the toolbar icon's menu); the extension then calls both services directly. The keys stay in that browser's local storage. Use **设置 → 显示 → 侧栏字号** to set the side panel text size.
 
 ## Setup
 

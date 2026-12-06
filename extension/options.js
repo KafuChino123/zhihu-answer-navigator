@@ -1,4 +1,10 @@
-import { loadOwnKeys, OWN_KEYS } from "./settings.js";
+import {
+	FONT_SIZE,
+	loadFontSize,
+	loadOwnKeys,
+	OWN_KEYS,
+	PANEL_FONT_SIZE,
+} from "./settings.js";
 
 const form = document.getElementById("keys-form");
 const modeEl = document.getElementById("keys-mode");
@@ -30,4 +36,19 @@ clearButton.addEventListener("click", () =>
 chrome.storage.local.onChanged.addListener((changes) => {
 	if (OWN_KEYS in changes) showMode(changes[OWN_KEYS].newValue);
 });
+const fontInput = document.getElementById("panel-font-size");
+const fontValue = document.getElementById("panel-font-size-value");
+fontInput.min = String(FONT_SIZE.min);
+fontInput.max = String(FONT_SIZE.max);
+fontInput.value = String(await loadFontSize());
+
+function showFontSize() {
+	fontValue.value = `${fontInput.value} px`;
+}
+showFontSize();
+fontInput.addEventListener("input", showFontSize);
+fontInput.addEventListener("change", () =>
+	chrome.storage.local.set({ [PANEL_FONT_SIZE]: fontInput.valueAsNumber }),
+);
+
 showMode(await loadOwnKeys());
