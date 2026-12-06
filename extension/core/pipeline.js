@@ -7,6 +7,8 @@ import {
 } from "./analysis.js";
 import { askFollowUp } from "./follow-up.js";
 import { analyzeAnswers } from "./model.js";
+import { STORY_TASKS } from "./story.js";
+import { judgeSuitability } from "./suitability.js";
 import {
 	canonicalQuestionUrl,
 	collectSample,
@@ -18,6 +20,8 @@ import {
  * @property {(questionId: string, offset: number) => Promise<import("./zhihu.js").AnswerPage>} fetchPage
  * @property {(userMessage: string) => Promise<import("./analysis.js").Analysis>} analyzeAnswers
  * @property {(analysis: Awaited<ReturnType<typeof runAnalysis>>, request: import("./follow-up.js").FollowUpRequest) => AsyncGenerator<import("./model.js").StreamEvent>} followUp
+ * @property {(request: import("./suitability.js").SuitabilityRequest) => Promise<import("./suitability.js").Judgment[]>} judgeSuitability
+ * @property {(task: keyof typeof STORY_TASKS, request: object) => Promise<unknown>} story 先别看原文's AI steps
  */
 
 /**
@@ -36,6 +40,8 @@ export function createAnalyzer({
 			fetchAnswerPage(zhihuAccessSecret, questionId, offset),
 		analyzeAnswers: (userMessage) => analyzeAnswers(options, userMessage),
 		followUp: (analysis, request) => askFollowUp(options, analysis, request),
+		judgeSuitability: (request) => judgeSuitability(options, request),
+		story: (task, request) => STORY_TASKS[task].run(options, request),
 	};
 }
 

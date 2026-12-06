@@ -22,6 +22,7 @@ export const typeLabel = (type) => TYPES[type].label;
 /**
  * Build the result view: the AI's judgment, one card per group, the answers
  * left out of the groups, and last the follow-up conversation if given.
+ * With onRead, each group offers 先别看原文 and calls onRead(group, index).
  * @returns {Node[]}
  */
 export function renderAnalysis(
@@ -36,6 +37,7 @@ export function renderAnalysis(
 		answers,
 	},
 	followUp,
+	onRead,
 ) {
 	const vocab = TYPES[type];
 	const ranked = type === "recommendations";
@@ -89,6 +91,21 @@ export function renderAnalysis(
 			),
 			shareBar(n / analyzedCount),
 			prose("points", group.points),
+			...(onRead
+				? [
+						el(
+							"button",
+							{
+								type: "button",
+								className: "secondary read-start",
+								title:
+									"从这一组挑一条高赞的完整回答，先遮住原文，试着站在作者当时的处境里想一想",
+								onclick: () => onRead(group, i),
+							},
+							"先别看原文",
+						),
+					]
+				: []),
 			el(
 				"details",
 				{},

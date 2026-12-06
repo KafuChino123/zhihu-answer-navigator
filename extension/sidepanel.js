@@ -4,6 +4,7 @@ import {
 	parseAnswerId,
 	parseQuestionId,
 } from "./question.js";
+import { createReadingPanel } from "./reading-panel.js";
 import { el, renderAnalysis, typeLabel } from "./render.js";
 import {
 	ANALYSIS,
@@ -12,6 +13,7 @@ import {
 	idsUnder,
 	PAGE_QUOTE,
 	PENDING,
+	READING,
 	VIEW,
 } from "./session.js";
 import {
@@ -61,6 +63,11 @@ const followUp = createFollowUpPanel(
 			.catch(() => null),
 );
 document.body.append(followUp.dock, followUp.selectionAction);
+const reading = createReadingPanel({
+	send: (message) => chrome.runtime.sendMessage(message),
+	openAnswer: (url) => openAnswer(url),
+});
+resultEl.before(reading.section);
 
 /** Show the active tab's question. Resolves to false if a newer call took over. */
 async function refresh() {
@@ -107,6 +114,7 @@ function renderCurrent() {
 		analyzeButton.hidden = true;
 		analyzedAtEl.textContent = "";
 		setStatus();
+		reading.render({});
 		showEntry(undefined);
 		followUp.render(undefined);
 		return;
@@ -135,6 +143,11 @@ function renderCurrent() {
 		setStatus(error, true);
 	}
 	showEntry(entry);
+	reading.render({
+		tabId: activeTab.id,
+		questionId: current.id,
+		state: store[READING + activeTab.id],
+	});
 	const answers = entry?.result.answers ?? [];
 	const findAnswer = (id) =>
 		id
@@ -175,7 +188,11 @@ function showEntry(entry) {
 	const chat =
 		entry?.result.provenance === "live" ? followUp.transcript : undefined;
 	resultEl.replaceChildren(
-		...(entry ? renderAnalysis(entry.result, chat) : []),
+		...(entry
+			? renderAnalysis(entry.result, chat, (group, i) =>
+					reading.start(entry, group, i),
+				)
+			: []),
 	);
 	const saved = entry && store[VIEW + entry.questionId];
 	// A fresh analysis of the question starts at the top.

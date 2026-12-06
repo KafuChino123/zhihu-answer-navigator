@@ -1,6 +1,17 @@
 import { analyze, followUp } from "./analyze.js";
 import { MAX_QUOTE_LENGTH } from "./core/follow-up.js";
 import { parseQuestionId } from "./question.js";
+import {
+	askStory,
+	exitReading,
+	followTab,
+	forgetTab,
+	nextPrimary,
+	resumeReading,
+	retryStory,
+	revealStory,
+	startReading,
+} from "./reading.js";
 import { PAGE_QUOTE } from "./session.js";
 
 const OPEN_WINDOWS_KEY = "openPanelWindows";
@@ -49,6 +60,36 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
 		);
 		return true;
 	}
+	// 先别看原文: the panel names the tab; the page's mask names itself.
+	if (message.type === "reading-start") {
+		startReading(message.request);
+		return;
+	}
+	if (message.type === "reading-exit") {
+		exitReading(tab?.id ?? message.tabId, message.sessionId);
+		return;
+	}
+	if (message.type === "reading-resume" && tab) {
+		resumeReading(tab.id, tab.url).then(reply);
+		return true;
+	}
+	if (message.type === "reading-next") {
+		nextPrimary(tab?.id ?? message.tabId);
+		return;
+	}
+	// The story, played in the card over the answer on the page.
+	if (message.type === "story-ask" && tab) {
+		askStory(tab.id, message.sessionId, message.question);
+		return;
+	}
+	if (message.type === "story-reveal" && tab) {
+		revealStory(tab.id, message.sessionId, message.choice);
+		return;
+	}
+	if (message.type === "story-retry" && tab) {
+		retryStory(tab.id, message.sessionId);
+		return;
+	}
 	if (message.type === "get-state") {
 		openWindows().then((ids) =>
 			reply({
@@ -88,8 +129,12 @@ chrome.sidePanel.onClosed.addListener(({ windowId }) =>
 );
 // Zhihu moves between pages without reloading; the prompt rechecks its URL.
 chrome.tabs.onUpdated.addListener((tabId, change) => {
-	if (change.url) notifyTab(tabId);
+	if (change.url) {
+		notifyTab(tabId);
+		followTab(tabId, change.url);
+	}
 });
+chrome.tabs.onRemoved.addListener((tabId) => forgetTab(tabId));
 chrome.windows.onRemoved.addListener((windowId) =>
 	setPanelOpen(windowId, false),
 );

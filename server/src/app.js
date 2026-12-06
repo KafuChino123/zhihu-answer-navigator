@@ -7,6 +7,8 @@ import { z } from "zod";
 import { AppError } from "../../extension/core/errors.js";
 import { FollowUpRequestSchema } from "../../extension/core/follow-up.js";
 import { runAnalysis } from "../../extension/core/pipeline.js";
+import { STORY_TASKS } from "../../extension/core/story.js";
+import { SuitabilityRequestSchema } from "../../extension/core/suitability.js";
 
 const MAX_TITLE_CHARS = 200;
 /** Readers share one Zhihu quota, so each question is analyzed at most once per window. */
@@ -41,6 +43,8 @@ export function createApp(config, getAnalyzer) {
 	});
 	app.use("/api/analyze", limit);
 	app.use("/api/follow-up", limit);
+	app.use("/api/suitability", limit);
+	app.use("/api/story/*", limit);
 
 	app.post("/api/analyze", async (c) => {
 		const parsed = AnalyzeRequestSchema.safeParse(
@@ -115,6 +119,57 @@ export function createApp(config, getAnalyzer) {
 				);
 			},
 		);
+	});
+
+	// 先别看原文: which of a group's answers are firsthand decision stories. The
+	// reader's browser fetched the texts with its own Zhihu login.
+	app.post("/api/suitability", async (c) => {
+		const parsed = SuitabilityRequestSchema.safeParse(
+			await c.req.json().catch(() => undefined),
+		);
+		if (!parsed.success) {
+			throw new AppError("invalid_request", "待判断的回答无效。", 400);
+		}
+		if (
+			config.ALLOWED_QUESTION_IDS &&
+			!config.ALLOWED_QUESTION_IDS.has(parsed.data.questionId)
+		) {
+			throw new AppError(
+				"question_not_allowed",
+				"演示服务只开放了指定的示例问题。",
+				403,
+			);
+		}
+		return c.json({
+			judgments: await getAnalyzer().judgeSuitability(parsed.data),
+		});
+	});
+
+	// 先别看原文's AI steps: prepare the story, answer a question, find 一问之差.
+	app.post("/api/story/:task", async (c) => {
+		const task = Object.hasOwn(STORY_TASKS, c.req.param("task"))
+			? STORY_TASKS[c.req.param("task")]
+			: null;
+		if (!task) throw new AppError("not_found", "没有这个功能。", 404);
+		const parsed = task.schema.safeParse(
+			await c.req.json().catch(() => undefined),
+		);
+		if (!parsed.success) {
+			throw new AppError("invalid_request", "请求内容无效。", 400);
+		}
+		if (
+			config.ALLOWED_QUESTION_IDS &&
+			!config.ALLOWED_QUESTION_IDS.has(parsed.data.questionId)
+		) {
+			throw new AppError(
+				"question_not_allowed",
+				"演示服务只开放了指定的示例问题。",
+				403,
+			);
+		}
+		return c.json({
+			result: await getAnalyzer().story(c.req.param("task"), parsed.data),
+		});
 	});
 
 	app.onError((error, c) => {

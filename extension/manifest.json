@@ -28,7 +28,7 @@
 	"content_scripts": [
 		{
 			"matches": ["https://www.zhihu.com/*"],
-			"js": ["prompt.js"]
+			"js": ["prompt.js", "story-card.js", "reader.js"]
 		}
 	]
 }
