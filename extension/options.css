@@ -37,6 +37,31 @@ a {
 	color: var(--blue);
 }
 
+.choices {
+	display: grid;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.choices legend {
+	padding: 0;
+}
+
+.choices label {
+	display: flex;
+	gap: 8px;
+	align-items: baseline;
+	cursor: pointer;
+}
+
+.choices small {
+	display: block;
+	color: var(--muted);
+	font-size: 12px;
+}
+
 .keys-actions {
 	display: flex;
 	gap: 8px;
@@ -50,15 +75,7 @@ a {
 }
 
 .link-button {
-	padding: 0;
-	background: none;
-	color: var(--blue);
 	font-size: 12px;
-}
-
-.link-button:hover {
-	background: none;
-	text-decoration: underline;
 }
 
 /* Capsule: half-round − and + ends around the current size. */

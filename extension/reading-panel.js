@@ -32,7 +32,7 @@ export function createReadingPanel({ send, openAnswer }) {
 	function render(context = last) {
 		last = context;
 		const { tabId, questionId, state } = context;
-		if (state?.questionId !== questionId) {
+		if (!state || state.questionId !== questionId) {
 			section.hidden = true;
 			section.replaceChildren();
 			return;
@@ -98,7 +98,7 @@ export function createReadingPanel({ send, openAnswer }) {
 				el(
 					"p",
 					{ className: "reading-progress" },
-					`正在读取这一组的 ${state.total} 条回答和这道题的高赞回答……`,
+					`正在读取这一组的 ${state.total} 条回答和这个问题的高赞回答……`,
 				),
 				actions(button("取消", exit, "quiet")),
 			];
@@ -142,7 +142,7 @@ export function createReadingPanel({ send, openAnswer }) {
 					state.shownPrimaryIds.length > 0
 						? "这一组没有更多合适的主回答了。"
 						: state.judged
-							? "这一组和这道题赞同较高的完整回答里，没有找到属于这组观点、写清楚了一次决定和后来结果的亲历。可以换一个观点组试试。"
+							? "这一组和这个问题下赞同较高的完整回答里，没有找到属于这组观点、写清楚了一次决定和后来结果的亲历。可以换一个观点组试试。"
 							: "这一组没有合适的主回答：需要一条完整、篇幅足够的回答。可以换一个观点组试试。",
 				),
 				...judgeNotice(state),
@@ -318,7 +318,7 @@ function groupSummary(answers, skipped = []) {
 	const own = answers.filter((answer) => answer.inGroup !== false).length;
 	const judged = answers.filter((answer) => answer.judgment).length;
 	const parts = [
-		`读取本组 ${own} 条、这道题其他高赞回答 ${answers.length - own} 条`,
+		`读取本组 ${own} 条、这个问题下其他高赞回答 ${answers.length - own} 条`,
 		`AI 判断了 ${judged} 条`,
 	];
 	for (const [reason, n] of counts) parts.push(`${n} 条${reason}`);

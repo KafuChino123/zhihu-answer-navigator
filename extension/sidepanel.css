@@ -5,10 +5,18 @@ html {
 	scroll-padding-bottom: var(--follow-up-clearance, 0px);
 }
 
+/* Between tabs, until the panel knows the new page. */
+body.switching {
+	visibility: hidden;
+}
+
 main {
 	padding: 16px 16px calc(16px + var(--follow-up-clearance, 0px));
 	display: grid;
 	gap: 12px;
+	/* Answers can hold long links or dash runs. Breaking them keeps the grid
+	   columns from widening the panel past its width. */
+	overflow-wrap: anywhere;
 }
 
 .question .label {
@@ -37,9 +45,18 @@ main {
 	align-items: center;
 }
 
-.analyzed-at {
+.analyzed-at,
+.actions .link-button {
 	font-size: calc(12rem / 14);
+}
+
+.analyzed-at {
 	color: var(--muted);
+}
+
+.analyzed-at:empty,
+.actions:not(:has(> :not([hidden]):not(:empty))) {
+	display: none;
 }
 
 .result {
@@ -888,6 +905,11 @@ details summary {
 	color: var(--muted);
 	font-size: calc(12rem / 14);
 	font-weight: 400;
+}
+
+/* Without the brand row, the question heads the panel beside the gear. */
+.brand[hidden] + .question {
+	padding-right: 32px;
 }
 
 .ai-mark {

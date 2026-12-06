@@ -91,13 +91,13 @@ test("rejects groups with invented answer IDs or unsupported points", () => {
 });
 
 test("selects only the excerpts that fit the input budget", () => {
-	const records = Array.from({ length: 50 }, (_, i) => ({
+	const records = Array.from({ length: 51 }, (_, i) => ({
 		id: String(i),
 		excerpt: "字".repeat(1000),
 		url: `https://www.zhihu.com/question/1/answer/${i}`,
 	}));
 	const evidence = selectEvidence(records);
-	assert.equal(evidence.length, 37);
+	assert.equal(evidence.length, 50);
 	assert.ok(evidence.every((record) => record.excerpt.length === 800));
 });
 

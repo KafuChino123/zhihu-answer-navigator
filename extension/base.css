@@ -59,6 +59,17 @@ button.secondary:hover {
 	background: #eef4ff;
 }
 
+.link-button {
+	padding: 0;
+	background: none;
+	color: var(--blue);
+}
+
+.link-button:hover {
+	background: none;
+	text-decoration: underline;
+}
+
 [hidden] {
 	/* biome-ignore lint/complexity/noImportantStyles: class rules that set display must not override the hidden attribute. */
 	display: none !important;

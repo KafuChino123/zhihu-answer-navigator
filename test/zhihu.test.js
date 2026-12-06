@@ -64,19 +64,22 @@ test("dedupes by ContentToken, drops unusable rows, and caps the sample", async 
 		{ ...answer(3), Url: "https://example.com/answer/3" },
 		{ ...answer(4), Url: "http://www.zhihu.com/question/1/answer/4" },
 		answer(5, "<p>带 <b>标签</b> 的\n摘要</p>"),
+		...Array.from({ length: 24 }, (_, i) => answer(200 + i)),
 	];
-	const second = Array.from({ length: 40 }, (_, i) => answer(100 + i));
+	const second = Array.from({ length: 29 }, (_, i) => answer(100 + i));
 	const { fetchPage } = pager({
 		0: page(first, { IsEnd: false, NextOffset: 30 }),
 		30: page([answer(1), ...second], { IsEnd: false, NextOffset: 60 }),
 	});
 	const records = await collectSample(fetchPage);
-	assert.equal(records.length, MAX_SAMPLE);
+	assert.equal(records.length, 50);
 	assert.deepEqual(records.slice(0, 3), [
 		{ id: "1", excerpt: "摘要 1", url: answer(1).Url },
 		{ id: "5", excerpt: "带 标签 的 摘要", url: answer(5).Url },
-		{ id: "100", excerpt: "摘要 100", url: answer(100).Url },
+		{ id: "200", excerpt: "摘要 200", url: answer(200).Url },
 	]);
+	assert.equal(records[26].id, "100");
+	assert.equal(records[49].id, "123");
 });
 
 test("keeps source attribution parameters on answer URLs", async () => {

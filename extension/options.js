@@ -1,7 +1,10 @@
 import {
+	AUTO_ANALYZE,
 	FONT_SIZE,
+	loadAutoAnalyze,
 	loadFontSize,
 	loadOwnKeys,
+	normalizeAutoAnalyze,
 	normalizeFontSize,
 	OWN_KEYS,
 	PANEL_FONT_SIZE,
@@ -37,6 +40,26 @@ clearButton.addEventListener("click", () =>
 chrome.storage.local.onChanged.addListener((changes) => {
 	if (OWN_KEYS in changes) showMode(changes[OWN_KEYS].newValue);
 });
+const autoAnalyzeInputs = document.querySelectorAll(
+	'input[name="auto-analyze"]',
+);
+
+function showAutoAnalyze(mode) {
+	for (const input of autoAnalyzeInputs) input.checked = input.value === mode;
+}
+
+for (const input of autoAnalyzeInputs) {
+	input.addEventListener("change", () =>
+		chrome.storage.local.set({ [AUTO_ANALYZE]: input.value }),
+	);
+}
+chrome.storage.local.onChanged.addListener((changes) => {
+	if (AUTO_ANALYZE in changes) {
+		showAutoAnalyze(normalizeAutoAnalyze(changes[AUTO_ANALYZE].newValue));
+	}
+});
+showAutoAnalyze(await loadAutoAnalyze());
+
 const fontValue = document.getElementById("panel-font-size");
 const smaller = document.getElementById("font-smaller");
 const larger = document.getElementById("font-larger");

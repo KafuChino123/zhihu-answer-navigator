@@ -6,15 +6,21 @@ import { rateLimiter } from "hono-rate-limiter";
 import { z } from "zod";
 import { AppError } from "../../extension/core/errors.js";
 import { FollowUpRequestSchema } from "../../extension/core/follow-up.js";
-import { runAnalysis } from "../../extension/core/pipeline.js";
+import { analyzeSample, fetchSample } from "../../extension/core/pipeline.js";
 import { STORY_TASKS } from "../../extension/core/story.js";
 import { SuitabilityRequestSchema } from "../../extension/core/suitability.js";
 
 const MAX_TITLE_CHARS = 200;
-/** Readers share one Zhihu quota, so each question is analyzed at most once per window. */
+/**
+ * Readers share one Zhihu quota, so each question's answers are fetched at
+ * most once per window. Its analysis is reused too, unless a reader asks for
+ * a fresh one, which runs the model again on the same answers.
+ */
 const CACHE_TTL_MS = 60 * 60 * 1000;
 const RATE_WINDOW_MS = 10 * 60 * 1000;
 const RATE_LIMIT = 20;
+/** A fresh analysis can take several model calls (see MAX_RETRIES), so it gets its own, lower limit. */
+const RERUN_LIMIT = 5;
 
 const AnalyzeRequestSchema = z.object({
 	questionId: z.string().regex(/^\d{1,20}$/),
@@ -22,6 +28,7 @@ const AnalyzeRequestSchema = z.object({
 		.string()
 		.optional()
 		.transform((title) => title?.trim().slice(0, MAX_TITLE_CHARS) || undefined),
+	fresh: z.boolean().default(false),
 });
 
 /**
@@ -31,17 +38,30 @@ const AnalyzeRequestSchema = z.object({
  */
 export function createApp(config, getAnalyzer) {
 	const app = new Hono();
+	const samples = createCache(CACHE_TTL_MS);
 	const analyses = createCache(CACHE_TTL_MS);
 
+	const keyGenerator = (c) => clientAddress(c, config.TRUST_PROXY);
 	const limit = rateLimiter({
 		windowMs: RATE_WINDOW_MS,
 		limit: RATE_LIMIT,
-		keyGenerator: (c) => clientAddress(c, config.TRUST_PROXY),
+		keyGenerator,
 		message: {
 			error: { code: "rate_limited", message: "请求过于频繁，请稍后再试。" },
 		},
 	});
-	app.use("/api/analyze", limit);
+	const reruns = rateLimiter({
+		windowMs: RATE_WINDOW_MS,
+		limit: RERUN_LIMIT,
+		keyGenerator,
+		// Hono keeps the parsed body, so the route reads it again for free.
+		skip: async (c) =>
+			(await c.req.json().catch(() => undefined))?.fresh !== true,
+		message: {
+			error: { code: "rate_limited", message: "重新分析太频繁，请稍后再试。" },
+		},
+	});
+	app.use("/api/analyze", limit, reruns);
 	app.use("/api/follow-up", limit);
 	app.use("/api/suitability", limit);
 	app.use("/api/story/*", limit);
@@ -71,9 +91,19 @@ export function createApp(config, getAnalyzer) {
 				403,
 			);
 		}
+		const { questionId, fresh } = question;
 		return c.json(
-			await analyses.get(question.questionId, () =>
-				runAnalysis(getAnalyzer(), question),
+			await analyses.get(
+				questionId,
+				async () =>
+					analyzeSample(
+						getAnalyzer(),
+						question,
+						await samples.get(questionId, () =>
+							fetchSample(getAnalyzer(), questionId),
+						),
+					),
+				{ fresh },
 			),
 		);
 	});
@@ -86,6 +116,8 @@ export function createApp(config, getAnalyzer) {
 			throw new AppError("invalid_request", "追问内容或分析记录无效。", 400);
 		}
 		const request = parsed.data;
+		// Only the question's current analysis takes follow-ups; while it is
+		// being redone, that is still the one it replaces.
 		const analysis = await analyses.find(request.questionId);
 		if (!analysis || analysis.analyzedAt !== request.analyzedAt) {
 			throw new AppError(
@@ -192,28 +224,42 @@ export function createApp(config, getAnalyzer) {
 
 /**
  * Results by key for `ttlMs`. Concurrent requests for a key share one run, and
- * a failed run is not kept.
+ * a failed run is not kept: the value it was replacing, if any, comes back.
  */
 function createCache(ttlMs) {
 	const entries = new Map();
 	return {
+		/** The value for key: while a fresh run is replacing one, the one it replaces. */
 		find(key) {
 			const entry = entries.get(key);
-			if (entry && Date.now() - entry.at < ttlMs) return entry.promise;
+			const value = entry?.settled ? entry : (entry?.replaces ?? entry);
+			if (value && Date.now() - value.at < ttlMs) return value.promise;
 		},
-		get(key, run) {
+		/**
+		 * The cached value, or a new run. A run in progress is always shared;
+		 * fresh starts a new run in place of a finished value.
+		 */
+		get(key, run, { fresh = false } = {}) {
 			const now = Date.now();
 			for (const [k, entry] of entries) {
 				if (now - entry.at >= ttlMs) entries.delete(k);
 			}
 			const hit = entries.get(key);
-			if (hit) return hit.promise;
-			const promise = run();
-			entries.set(key, { at: now, promise });
-			promise.catch(() => {
-				if (entries.get(key)?.promise === promise) entries.delete(key);
-			});
-			return promise;
+			if (hit && !(fresh && hit.settled)) return hit.promise;
+			const entry = { at: now, promise: run(), settled: false, replaces: hit };
+			entries.set(key, entry);
+			entry.promise.then(
+				() => {
+					entry.settled = true;
+					entry.replaces = undefined;
+				},
+				() => {
+					if (entries.get(key) !== entry) return;
+					if (hit) entries.set(key, hit);
+					else entries.delete(key);
+				},
+			);
+			return entry.promise;
 		},
 	};
 }

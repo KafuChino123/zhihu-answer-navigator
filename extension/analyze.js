@@ -6,7 +6,7 @@ import { API_BASE } from "./config.js";
 import { askFollowUp, FOLLOW_UP_HISTORY } from "./core/follow-up.js";
 import { readLines } from "./core/lines.js";
 import { DEFAULT_MODEL, DEFAULT_REASONING_EFFORT } from "./core/model.js";
-import { createAnalyzer, runAnalysis } from "./core/pipeline.js";
+import { analyzeSample, createAnalyzer, runAnalysis } from "./core/pipeline.js";
 import { STORY_TASKS } from "./core/story.js";
 import { judgeSuitability } from "./core/suitability.js";
 import {
@@ -51,20 +51,21 @@ export async function analyze({ questionId, title }) {
 	running.add(questionId);
 	try {
 		await ready;
+		// With a result already shown, the reader asked to analyze again.
+		const { [ANALYSIS + questionId]: previous } = await store.get(
+			ANALYSIS + questionId,
+		);
 		await store.set({ [PENDING + questionId]: { title } });
 		await store.remove(ERROR + questionId);
 		try {
 			const ownKeys = await loadOwnKeys();
 			const result = ownKeys
-				? await runAnalysis(
-						createAnalyzer({
-							...ownKeys,
-							model: DEFAULT_MODEL,
-							reasoningEffort: DEFAULT_REASONING_EFFORT,
-						}),
+				? await analyzeOwn(
+						ownKeys,
 						{ questionId, questionTitle: title },
+						previous,
 					)
-				: await requestHosted(questionId, title);
+				: await requestHosted(questionId, title, Boolean(previous));
 			await store.set({
 				[ANALYSIS + questionId]: {
 					questionId,
@@ -81,6 +82,21 @@ export async function analyze({ questionId, title }) {
 		running.delete(questionId);
 		await store.remove(PENDING + questionId);
 	}
+}
+
+/**
+ * Analyze with the reader's own keys. Analyzing again reuses the answers the
+ * last analysis read, like the hosted backend does, so it spends no Zhihu call.
+ */
+function analyzeOwn(ownKeys, question, previous) {
+	const analyzer = createAnalyzer({
+		...ownKeys,
+		model: DEFAULT_MODEL,
+		reasoningEffort: DEFAULT_REASONING_EFFORT,
+	});
+	return previous?.result.provenance === "live"
+		? analyzeSample(analyzer, question, previous.result.answers)
+		: runAnalysis(analyzer, question);
 }
 
 /** How often a streaming reply is saved for the panel to show. */
@@ -270,8 +286,13 @@ async function* streamHosted(request) {
 	}
 }
 
-async function requestHosted(questionId, questionTitle) {
-	const body = await postHosted("/api/analyze", { questionId, questionTitle });
+/** fresh asks the backend for a new analysis instead of the one it cached. */
+async function requestHosted(questionId, questionTitle, fresh) {
+	const body = await postHosted("/api/analyze", {
+		questionId,
+		questionTitle,
+		fresh,
+	});
 	// A backend started before the extension was updated returns an older shape.
 	if (!Array.isArray(body?.judgment) || !body.analyzedAt) {
 		throw new Error("分析服务版本过旧，请重启后端（npm start）后重试。");

@@ -175,6 +175,120 @@ test("analyzes each question once while its result is cached", async () => {
 	assert.equal(calls.messages.length, 2);
 });
 
+test("analyzes a cached question again on request, reusing its answers", async () => {
+	const { app, calls } = appWith(validAnalysis);
+	await post(app, { questionId: "123" });
+	const fresh = await post(app, { questionId: "123", fresh: true });
+	assert.equal(fresh.status, 200);
+	assert.equal(calls.messages.length, 2);
+	assert.deepEqual(calls.pages, [["123", 0]]);
+	// Later readers get the new analysis.
+	await post(app, { questionId: "123" });
+	assert.equal(calls.messages.length, 2);
+});
+
+test("shares an analysis in progress with a fresh request", async () => {
+	const { app, calls } = appWith(validAnalysis);
+	await Promise.all([
+		post(app, { questionId: "123" }),
+		post(app, { questionId: "123", fresh: true }),
+	]);
+	assert.equal(calls.messages.length, 1);
+});
+
+/** Analyses told apart by their judgment, one per model call. */
+function numberedAnalyses({ failOn } = {}) {
+	let runs = 0;
+	return async () => {
+		runs += 1;
+		if (runs === failOn) throw new Error("upstream down");
+		// Keeps analyzedAt distinct between runs.
+		await new Promise((resolve) => setTimeout(resolve, 2));
+		return {
+			...validAnalysis,
+			judgment: [{ text: `判断 ${runs}`, sourceAnswerIds: ["1"] }],
+		};
+	};
+}
+
+const followUp = (app, analyzedAt) =>
+	post(
+		app,
+		{ questionId: "123", analyzedAt, question: "展开理由", turns: [] },
+		{ path: "/api/follow-up" },
+	);
+
+test("follow-ups after a fresh analysis use it and turn the earlier one away", async () => {
+	const { app, calls } = appWith(numberedAnalyses());
+	const earlier = await (await post(app, { questionId: "123" })).json();
+	const fresh = await (
+		await post(app, { questionId: "123", fresh: true })
+	).json();
+	assert.notEqual(fresh.analyzedAt, earlier.analyzedAt);
+
+	const response = await followUp(app, fresh.analyzedAt);
+	assert.equal(response.status, 200);
+	await response.text();
+	assert.deepEqual(calls.followUps.at(-1).analysis.judgment, fresh.judgment);
+
+	const expired = await followUp(app, earlier.analyzedAt);
+	assert.equal(expired.status, 409);
+	assert.equal((await expired.json()).error.code, "analysis_expired");
+	assert.equal(calls.followUps.length, 1);
+});
+
+test("a failed fresh analysis leaves the previous one in place", async () => {
+	const { app, calls } = appWith(numberedAnalyses({ failOn: 2 }));
+	const earlier = await (await post(app, { questionId: "123" })).json();
+	const failed = await post(app, { questionId: "123", fresh: true });
+	assert.equal(failed.status, 500);
+
+	const later = await (await post(app, { questionId: "123" })).json();
+	assert.equal(later.analyzedAt, earlier.analyzedAt);
+	assert.equal(calls.messages.length, 2);
+	const response = await followUp(app, earlier.analyzedAt);
+	assert.equal(response.status, 200);
+	await response.text();
+});
+
+test("a follow-up during a fresh analysis uses the one it replaces", async () => {
+	let release;
+	const gate = new Promise((resolve) => {
+		release = resolve;
+	});
+	const { app, calls } = appWith(async () => {
+		if (calls.messages.length === 2) {
+			await gate;
+			throw new Error("upstream down");
+		}
+		return validAnalysis;
+	});
+	const earlier = await (await post(app, { questionId: "123" })).json();
+	const rerun = post(app, { questionId: "123", fresh: true });
+	while (calls.messages.length < 2) {
+		await new Promise((resolve) => setTimeout(resolve, 1));
+	}
+	const response = followUp(app, earlier.analyzedAt);
+	// The rerun fails only once the follow-up is waiting for an analysis.
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	release();
+	assert.equal((await rerun).status, 500);
+	assert.equal((await response).status, 200);
+});
+
+test("limits fresh analyses more tightly than other requests", async () => {
+	const { app, calls } = appWith(validAnalysis);
+	for (let n = 0; n < 5; n++) {
+		const response = await post(app, { questionId: "123", fresh: true });
+		assert.equal(response.status, 200);
+	}
+	const limited = await post(app, { questionId: "123", fresh: true });
+	assert.equal(limited.status, 429);
+	assert.equal((await limited.json()).error.code, "rate_limited");
+	assert.equal(calls.messages.length, 5);
+	assert.equal((await post(app, { questionId: "123" })).status, 200);
+});
+
 test("does not cache a failed analysis", async () => {
 	let attempts = 0;
 	const { app } = appWith(async () => {

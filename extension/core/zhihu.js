@@ -3,10 +3,11 @@ import { AppError } from "./errors.js";
 
 const ANSWERS_ENDPOINT =
 	"https://developer.zhihu.com/api/v1/content/question_answers";
-const PAGE_LIMIT = 30;
+/** The Open API rejects a larger Limit ("Limit must be between 1 and 50"). */
+const PAGE_LIMIT = 50;
 const REQUEST_TIMEOUT_MS = 10_000;
 
-export const MAX_SAMPLE = 30;
+export const MAX_SAMPLE = 50;
 
 const EnvelopeSchema = z.object({
 	Code: z.number(),
@@ -148,7 +149,7 @@ export async function collectSample(fetchPage) {
 	if (records.size === 0) {
 		throw new AppError(
 			"empty_sample",
-			"这道题暂时没有可用的回答摘要，换一道回答更多的问题试试。",
+			"这个问题暂时没有可用的回答摘要，换一个回答更多的问题试试。",
 			404,
 		);
 	}
