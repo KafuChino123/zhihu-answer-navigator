@@ -154,6 +154,8 @@ export function createFollowUpPanel(send, findAuthor) {
 	let sendingKey;
 	/** Turns drawn in the thread. Turns only append, so a streaming update redraws just the reply. */
 	let drawnCount;
+	/** The analysis the drawn turns' answer links were drawn against. */
+	let drawnAt;
 	let shownChat;
 	let pendingView;
 	/** Set when this panel sends a question; the panel scrolls to it once it shows. */
@@ -332,8 +334,17 @@ export function createFollowUpPanel(send, findAuthor) {
 		);
 	}
 
-	/** @param {import("./reply-text.js").AnswerRef[]} cited The answers of the analysis the turn was asked of. */
-	function fillReply(body, { text, truncated = false, web }, streaming, cited) {
+	/**
+	 * @param {import("./reply-text.js").AnswerRef[]} cited The answers of the analysis the turn was asked of.
+	 * @param {boolean} linked Whether that analysis is the one shown, so its answer numbers can open answers.
+	 */
+	function fillReply(
+		body,
+		{ text, truncated = false, web },
+		streaming,
+		cited,
+		linked,
+	) {
 		if (!text.trim() && !web) {
 			body.replaceChildren(
 				el(
@@ -353,10 +364,12 @@ export function createFollowUpPanel(send, findAuthor) {
 				...parts.map((part) =>
 					typeof part === "string"
 						? part
-						: renderCitations(
-								part.map((n) => cited[n - 1].id),
-								cited,
-							),
+						: linked
+							? renderCitations(
+									part.map((n) => cited[n - 1].id),
+									cited,
+								)
+							: staleCitations(part),
 				),
 			),
 		);
@@ -373,11 +386,22 @@ export function createFollowUpPanel(send, findAuthor) {
 		);
 	}
 
-	/** What the web search added, set apart from the reply drawn from Zhihu. */
-	/** A page link that opens in a new tab, leaving the Zhihu page in place. */
+	/** Numbers from before a reanalysis, kept for reading but no longer opening answers. */
+	const staleCitations = (numbers) =>
+		el(
+			"sup",
+			{
+				className: "cites is-stale",
+				title: "重新分析之前的回答编号，不再链接到回答",
+			},
+			numbers.join(","),
+		);
+
+	/** A web page link; web pages don't change with a reanalysis. */
 	const pageLink = ({ url, title }, label) =>
 		el("a", { href: url, target: "_blank", rel: "noopener", title }, label);
 
+	/** What the web search added, set apart from the reply drawn from Zhihu. */
 	function webView(web, streaming) {
 		const { paragraphs, pages } = placeWebCitations(
 			web.text ?? "",
@@ -444,9 +468,9 @@ export function createFollowUpPanel(send, findAuthor) {
 	}
 
 	/** @param {boolean} reanalyzed Whether the turn follows turns asked of an earlier analysis. */
-	function turnView(turn, streaming, cited, reanalyzed) {
+	function turnView(turn, streaming, cited, reanalyzed, linked) {
 		const reply = el("div", { className: "chat-reply" });
-		fillReply(reply, turn.reply ?? turn, streaming, cited);
+		fillReply(reply, turn.reply ?? turn, streaming, cited, linked);
 		const view = el(
 			"li",
 			{ className: "chat-turn" },
@@ -478,15 +502,19 @@ export function createFollowUpPanel(send, findAuthor) {
 
 	function drawThread(chat) {
 		const turns = chat?.turns ?? [];
+		const shownAt = entry?.analyzedAt;
 		const view = (turn, previous, streaming) =>
 			turnView(
 				turn,
 				streaming,
 				chat.answers[turn.analyzedAt],
 				previous !== undefined && previous.analyzedAt !== turn.analyzedAt,
+				turn.analyzedAt === shownAt,
 			);
-		if (turns.length !== drawnCount) {
+		// A reanalysis turns the earlier turns' answer links off.
+		if (turns.length !== drawnCount || shownAt !== drawnAt) {
 			drawnCount = turns.length;
+			drawnAt = shownAt;
 			pendingView = undefined;
 			thread.replaceChildren(
 				...turns.map((turn, index) => view(turn, turns[index - 1], false)),
@@ -499,6 +527,7 @@ export function createFollowUpPanel(send, findAuthor) {
 					chat.pending,
 					true,
 					chat.answers[chat.pending.analyzedAt],
+					chat.pending.analyzedAt === shownAt,
 				);
 			} else {
 				pendingView = view(chat.pending, turns.at(-1), true);

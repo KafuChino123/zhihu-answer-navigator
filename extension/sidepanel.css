@@ -334,6 +334,12 @@ details summary {
 	margin-right: 0;
 }
 
+.cites.is-stale {
+	color: var(--muted);
+	opacity: 0.6;
+	cursor: default;
+}
+
 .chat-note {
 	color: var(--muted);
 	font-size: calc(12rem / 14);
