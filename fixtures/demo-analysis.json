@@ -1,0 +1,88 @@
+{
+	"provenance": "fixture",
+	"questionId": "0",
+	"questionUrl": "https://www.zhihu.com/question/0",
+	"analyzedCount": 8,
+	"groups": [
+		{
+			"title": "先租房，保留流动性",
+			"points": [
+				{
+					"text": "这类回答认为，工作城市尚未确定时，租房能避免被房贷绑定。",
+					"sourceAnswerIds": ["1", "2"]
+				},
+				{
+					"text": "也有回答提到，把首付用于提升技能或储蓄应急金更稳妥。",
+					"sourceAnswerIds": ["3"]
+				}
+			],
+			"answerIds": ["1", "2", "3"]
+		},
+		{
+			"title": "尽早买房，锁定居住成本",
+			"points": [
+				{
+					"text": "这类回答认为，长期租金累计可观，买房能让居住成本可预期。",
+					"sourceAnswerIds": ["4", "5"]
+				},
+				{
+					"text": "有回答强调，子女入学等现实需求使买房更有必要。",
+					"sourceAnswerIds": ["5"]
+				}
+			],
+			"answerIds": ["4", "5", "6"]
+		},
+		{
+			"title": "取决于所在城市的租售比",
+			"points": [
+				{
+					"text": "这类回答建议先比较当地租金与房价的比例，再做决定。",
+					"sourceAnswerIds": ["6", "7"]
+				}
+			],
+			"answerIds": ["6", "7"]
+		}
+	],
+	"answers": [
+		{
+			"id": "1",
+			"excerpt": "【示例摘要】刚毕业三年换了两座城市，如果当初买了房，现在会被困住。",
+			"url": "https://www.zhihu.com/question/0/answer/1"
+		},
+		{
+			"id": "2",
+			"excerpt": "【示例摘要】年轻人最值钱的是选择权，租房让你可以随时去更好的机会所在的地方。",
+			"url": "https://www.zhihu.com/question/0/answer/2"
+		},
+		{
+			"id": "3",
+			"excerpt": "【示例摘要】与其背 30 年房贷，不如先存够一年的应急金，再投资自己的技能。",
+			"url": "https://www.zhihu.com/question/0/answer/3"
+		},
+		{
+			"id": "4",
+			"excerpt": "【示例摘要】算了一笔账，十年房租加起来接近首付，还不如早点上车。",
+			"url": "https://www.zhihu.com/question/0/answer/4"
+		},
+		{
+			"id": "5",
+			"excerpt": "【示例摘要】孩子要上学，没有房子很多事情办不了，这是很现实的问题。",
+			"url": "https://www.zhihu.com/question/0/answer/5"
+		},
+		{
+			"id": "6",
+			"excerpt": "【示例摘要】在租售比低的二线城市我选择买房，但如果在一线城市我会继续租。",
+			"url": "https://www.zhihu.com/question/0/answer/6"
+		},
+		{
+			"id": "7",
+			"excerpt": "【示例摘要】先看租售比：租金回报率低于 2% 的城市，租房在经济上更划算。",
+			"url": "https://www.zhihu.com/question/0/answer/7"
+		},
+		{
+			"id": "8",
+			"excerpt": "【示例摘要】这个问题因人而异，我身边两种选择的人都有。",
+			"url": "https://www.zhihu.com/question/0/answer/8"
+		}
+	]
+}
