@@ -14,6 +14,9 @@ main {
 	padding: 16px 16px calc(16px + var(--follow-up-clearance, 0px));
 	display: grid;
 	gap: 12px;
+	/* Answers can hold long links or dash runs. Breaking them keeps the grid
+	   columns from widening the panel past its width. */
+	overflow-wrap: anywhere;
 }
 
 .question .label {
