@@ -3,7 +3,6 @@ import { cleanQuestionTitle, parseQuestionId } from "./question.js";
 import { el, renderAnalysis, typeLabel } from "./render.js";
 
 const STORAGE_PREFIX = "analysis:";
-const VIEW_PREFIX = "view:";
 
 const questionEl = document.getElementById("question");
 const analyzeButton = document.getElementById("analyze");
@@ -24,17 +23,23 @@ const pending = new Map();
 /** The last failure per question, until it is analyzed again. */
 const errors = new Map();
 
+/** Where the reader left each question: question ID → its analysis time and view. */
+const views = new Map();
+
 /** @type {{ id: string, title?: string } | null} */
 let current = null;
 let shownEntry;
-/** The tab this panel belongs to: Chrome opens a tab's panel while it is active. */
-const [ownTab] = await chrome.tabs.query({ active: true, currentWindow: true });
-/** Where the panel that opened this tab left off, applied on the first render. */
-let handedOverView = await takeHandedOverView();
+/** The panel is shared by all tabs in its window and follows the active one. */
+const windowId = (await chrome.windows.getCurrent()).id;
+let activeTab;
+let refreshSeq = 0;
 
-function showTab(tab) {
-	// A tab created a moment ago may not have committed its URL yet.
-	const id = parseQuestionId(tab.url || tab.pendingUrl);
+async function refresh() {
+	const seq = ++refreshSeq;
+	const [tab] = await chrome.tabs.query({ active: true, windowId });
+	if (seq !== refreshSeq) return;
+	activeTab = tab;
+	const id = parseQuestionId(tab?.url);
 	current = id ? { id, title: cleanQuestionTitle(tab.title) } : null;
 	render();
 }
@@ -111,7 +116,7 @@ function renderCurrent() {
 	const error = errors.get(current.id);
 	questionEl.replaceChildren(
 		el("p", { className: "label" }, "当前问题"),
-		el("h2", {}, current.title ?? entry?.title ?? `问题 ${current.id}`),
+		el("h2", {}, entry?.title ?? current.title ?? `问题 ${current.id}`),
 	);
 	analyzeButton.hidden = false;
 	analyzeButton.disabled = busy;
@@ -132,15 +137,27 @@ function renderCurrent() {
 	resultEl.classList.toggle("stale", busy);
 }
 
-/** Rebuild the result only when it changes, so open sections stay open. */
+/**
+ * Rebuild the result only when it changes, so open sections stay open. Each
+ * question keeps its scroll position and expanded sections across tab switches.
+ */
 function showEntry(entry) {
 	if (entry === shownEntry) return;
+	if (shownEntry) {
+		views.set(shownEntry.questionId, {
+			analyzedAt: shownEntry.analyzedAt,
+			view: captureView(),
+		});
+	}
 	shownEntry = entry;
 	resultEl.replaceChildren(...(entry ? renderAnalysis(entry.result) : []));
-	if (entry && handedOverView) {
-		restoreView(handedOverView);
-		handedOverView = undefined;
-	}
+	const saved = entry && views.get(entry.questionId);
+	// A fresh analysis of the question starts at the top.
+	restoreView(
+		saved && saved.analyzedAt === entry.analyzedAt
+			? saved.view
+			: { scrollTop: 0, open: [] },
+	);
 }
 
 /** The reader's place in the result: scroll offset and expanded sections. */
@@ -157,13 +174,6 @@ function restoreView({ scrollTop, open }) {
 	const details = resultEl.querySelectorAll("details");
 	for (const i of open) details[i].open = true;
 	document.scrollingElement.scrollTop = scrollTop;
-}
-
-async function takeHandedOverView() {
-	const key = VIEW_PREFIX + ownTab.id;
-	const { [key]: view } = await chrome.storage.session.get(key);
-	if (view) await chrome.storage.session.remove(key);
-	return view;
 }
 
 function renderHistory() {
@@ -208,42 +218,26 @@ function renderHistory() {
 }
 
 /** Focus a tab already showing the question, or open one. */
-/** Show the question in its tab, opening one if needed, with its panel open. */
 async function openQuestion(id) {
 	const url = `https://www.zhihu.com/question/${id}`;
 	const existing = (await chrome.tabs.query({ url: `${url}*` })).find(
 		(candidate) => parseQuestionId(candidate.url) === id,
 	);
-	const tab = existing
-		? await chrome.tabs.update(existing.id, { active: true })
-		: await chrome.tabs.create({ url });
-	await chrome.windows.update(tab.windowId, { focused: true });
-	await openPanelOn(tab);
+	if (!existing) {
+		await chrome.tabs.create({ url });
+		return;
+	}
+	await chrome.tabs.update(existing.id, { active: true });
+	await chrome.windows.update(existing.windowId, { focused: true });
 }
 
-/** Open an answer next to this tab, with this panel's place carried over. */
-async function openAnswer(url) {
-	const view = captureView();
-	const tab = await chrome.tabs.create({
+/** Open an answer right after the current tab; the panel stays where it is. */
+function openAnswer(url) {
+	return chrome.tabs.create({
 		url,
-		index: ownTab.index + 1,
-		openerTabId: ownTab.id,
+		index: activeTab.index + 1,
+		openerTabId: activeTab.id,
 	});
-	await openPanelOn(tab, view);
-}
-
-/**
- * Open the panel on a tab. Must run within the click that asked for it, and a
- * new tab has no panel configured yet, so configure it first.
- */
-async function openPanelOn(tab, view) {
-	if (view) await chrome.storage.session.set({ [VIEW_PREFIX + tab.id]: view });
-	await chrome.sidePanel.setOptions({
-		tabId: tab.id,
-		path: "sidepanel.html",
-		enabled: true,
-	});
-	await chrome.sidePanel.open({ tabId: tab.id });
 }
 
 function setStatus(message, isError = false) {
@@ -281,7 +275,11 @@ resultEl.addEventListener("click", (event) => {
 	event.preventDefault();
 	openAnswer(link.href);
 });
-chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
-	if (tabId === ownTab.id && (change.url || change.title)) showTab(tab);
+chrome.tabs.onActivated.addListener((info) => {
+	if (info.windowId === windowId) refresh();
 });
-showTab(ownTab);
+chrome.tabs.onUpdated.addListener((_tabId, change, tab) => {
+	if (tab.active && tab.windowId === windowId && (change.url || change.title))
+		refresh();
+});
+refresh();
