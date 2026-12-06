@@ -39,6 +39,8 @@ const AnalysisSchema = z.object({
 			answerIds: z.array(z.string()),
 		}),
 	),
+	// Display text only, so a reply without it still renders.
+	unassignedReason: z.string().default(""),
 });
 
 /** @typedef {z.infer<typeof AnalysisSchema>} Analysis */
@@ -84,10 +86,11 @@ export const SYSTEM_PROMPT = `你帮助知乎读者快速得到一道问题的�
 - 保留有摘要支持的少数情况，哪怕只有一条回答。
 - 一条回答涉及多个方面时，可以出现在多个组中。
 - 含糊、反讽难以判断或与问题无关的摘要不要归入任何组。
+- unassignedReason：有回答没有归入任何组时，用一句话说明这些回答为什么没有归入，如与问题无关、只有调侃或反讽、摘要太短看不出内容；所有回答都已归入时写空字符串。
 - 最多 ${MAX_GROUPS} 组，按回答数从多到少排列。
 
 只输出一个 JSON 对象，不要输出其他文字。title 不超过 16 个汉字，每条 text 是一句话。回答 ID 只写在 sourceAnswerIds 和 answerIds 里，不要写进 title 或 text。格式示例：
-{"type":"stances","certainty":"leaning","judgment":[{"text":"更倾向于优先考虑长期成本。","sourceAnswerIds":[]},{"text":"后续维护的开销往往超过购买价格，而眼前体验带来的满足很快会消退。","sourceAnswerIds":["456","789"]},{"text":"所以除非只是短期使用，先算清几年内的总开销更稳妥。","sourceAnswerIds":[]},{"text":"不过，如果预算宽裕、更看重每天的使用感受，优先体验也说得通。","sourceAnswerIds":["101"]}],"groups":[{"title":"优先考虑长期成本","points":[{"text":"后续维护成本往往高于购买价格。","sourceAnswerIds":["456"]},{"text":"所以与其比较标价，不如先估算几年内的总开销。","sourceAnswerIds":["789"]}],"answerIds":["456","789"]}]}
+{"type":"stances","certainty":"leaning","judgment":[{"text":"更倾向于优先考虑长期成本。","sourceAnswerIds":[]},{"text":"后续维护的开销往往超过购买价格，而眼前体验带来的满足很快会消退。","sourceAnswerIds":["456","789"]},{"text":"所以除非只是短期使用，先算清几年内的总开销更稳妥。","sourceAnswerIds":[]},{"text":"不过，如果预算宽裕、更看重每天的使用感受，优先体验也说得通。","sourceAnswerIds":["101"]}],"groups":[{"title":"优先考虑长期成本","points":[{"text":"后续维护成本往往高于购买价格。","sourceAnswerIds":["456"]},{"text":"所以与其比较标价，不如先估算几年内的总开销。","sourceAnswerIds":["789"]}],"answerIds":["456","789"]}],"unassignedReason":"有一条回答只谈个人偏好，没有展开理由，难以归入上面的分组。"}
 
 用简体中文写 title 和 text。汉字与英文、数字之间加空格，引用使用「」。`;
 

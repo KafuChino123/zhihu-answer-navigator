@@ -29,6 +29,7 @@ const analysis = (overrides = {}) => ({
 			points: [{ text: "另一理由", sourceAnswerIds: ["2", "3"] }],
 		}),
 	],
+	unassignedReason: "这条回答只有调侃。",
 	...overrides,
 });
 

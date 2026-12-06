@@ -30,6 +30,7 @@ export function renderAnalysis({
 	certainty,
 	judgment,
 	groups,
+	unassignedReason,
 	answers,
 }) {
 	const vocab = TYPES[type];
@@ -160,6 +161,12 @@ export function renderAnalysis({
 						"details",
 						{ className: "unassigned" },
 						el("summary", {}, `未归入的回答（${unassigned.length}）`),
+						el(
+							"p",
+							{ className: "unassigned-reason" },
+							unassignedReason ||
+								"这些回答内容含糊、难以判断，或与问题关系不大，因此没有归入上面的分组。",
+						),
 						answerList(unassigned.map((answer) => answer.id)),
 					),
 				]

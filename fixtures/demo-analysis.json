@@ -100,5 +100,6 @@
 			"excerpt": "【示例摘要】这个问题因人而异，我身边两种选择的人都有。",
 			"url": "https://www.zhihu.com/question/0/answer/8"
 		}
-	]
+	],
+	"unassignedReason": "【示例】这条回答只说因人而异，没有给出理由或倾向，难以归入上面的分组。"
 }
