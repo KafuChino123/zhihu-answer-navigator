@@ -32,7 +32,7 @@ export function createReadingPanel({ send, openAnswer }) {
 	function render(context = last) {
 		last = context;
 		const { tabId, questionId, state } = context;
-		if (state?.questionId !== questionId) {
+		if (!state || state.questionId !== questionId) {
 			section.hidden = true;
 			section.replaceChildren();
 			return;

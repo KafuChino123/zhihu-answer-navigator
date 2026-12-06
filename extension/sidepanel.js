@@ -26,6 +26,8 @@ import {
 } from "./settings.js";
 
 const TOP = { scrollTop: 0, open: [] };
+/** Offered off question pages, so a new reader can try the panel at once. */
+const SAMPLE_QUESTION = { id: "386853553", title: "年轻人还有必要买房吗？" };
 /** Browsers known to title the side panel with the extension's icon and name. */
 const TITLED_PANEL_BRANDS = new Set(["Google Chrome", "Microsoft Edge"]);
 
@@ -142,6 +144,20 @@ function renderCurrent() {
 	if (!current) {
 		questionEl.replaceChildren(
 			el("p", { className: "hint" }, "请在当前标签页打开一个知乎问题页面。"),
+			el(
+				"p",
+				{ className: "hint" },
+				"或者先试试示例：",
+				el(
+					"button",
+					{
+						type: "button",
+						className: "link-button",
+						onclick: () => openQuestion(SAMPLE_QUESTION.id),
+					},
+					SAMPLE_QUESTION.title,
+				),
+			),
 		);
 		analyzeButton.hidden = true;
 		analyzedAtEl.textContent = "";
