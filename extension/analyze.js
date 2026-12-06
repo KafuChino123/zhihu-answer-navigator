@@ -9,6 +9,7 @@ import { DEFAULT_MODEL, DEFAULT_REASONING_EFFORT } from "./core/model.js";
 import { analyzeSample, createAnalyzer, runAnalysis } from "./core/pipeline.js";
 import { STORY_TASKS } from "./core/story.js";
 import { judgeSuitability } from "./core/suitability.js";
+import { renumberTurn } from "./reply-text.js";
 import {
 	ANALYSIS,
 	ERROR,
@@ -32,12 +33,9 @@ const ready = store.get(null).then(async (items) => {
 	const interrupted = Object.fromEntries(
 		Object.entries(items)
 			.filter(([key, chat]) => key.startsWith(FOLLOW_UP) && chat.pending)
-			.map(([key, chat]) => [
+			.map(([key, { pending, ...chat }]) => [
 				key,
-				{
-					turns: chat.turns,
-					failed: { ...chat.pending, message: "追问被中断，请重试。" },
-				},
+				{ ...chat, failed: { ...pending, message: "追问被中断，请重试。" } },
 			]),
 	);
 	for (const id of ids) interrupted[ERROR + id] = "分析被中断，请重试。";
@@ -115,7 +113,7 @@ export async function followUp({
 	author,
 	webSearch,
 }) {
-	const key = followUpKey({ questionId, analyzedAt });
+	const key = followUpKey(questionId);
 	if (running.has(key)) return;
 	running.add(key);
 	try {
@@ -134,17 +132,35 @@ export async function followUp({
 		}
 
 		const turns = chat?.turns ?? [];
+		const current = entry.result.answers;
+		// Earlier analyses' answers stay only while a turn still cites them.
+		const answers = Object.fromEntries([
+			...turns.map((turn) => [turn.analyzedAt, chat.answers[turn.analyzedAt]]),
+			[
+				analyzedAt,
+				current.map(({ id, url, excerpt }) => ({ id, url, excerpt })),
+			],
+		]);
 		// Authors only label the quotes for the reader; the model never sees them.
-		const asked = { question, answerId, author, quote, webSearch };
+		const asked = { question, answerId, author, quote, webSearch, analyzedAt };
 		const save = (text, web) =>
-			store.set({ [key]: { turns, pending: { ...asked, text, web } } });
+			store.set({
+				[key]: { turns, answers, pending: { ...asked, text, web } },
+			});
 		await save("");
 		try {
 			const request = {
 				questionId,
 				analyzedAt,
 				...asked,
-				turns: turns.slice(-FOLLOW_UP_HISTORY),
+				// Turns from before a reanalysis are put in the current analysis's numbering.
+				turns: turns
+					.slice(-FOLLOW_UP_HISTORY)
+					.map((turn) =>
+						turn.analyzedAt === analyzedAt
+							? turn
+							: renumberTurn(turn, answers[turn.analyzedAt], current),
+					),
 			};
 			const events = entry.ownKeys
 				? await streamWithOwnKey(entry.result, request)
@@ -188,11 +204,12 @@ export async function followUp({
 			await store.set({
 				[key]: {
 					turns: [...turns, { ...asked, reply: { text, truncated, web } }],
+					answers,
 				},
 			});
 		} catch (error) {
 			await store.set({
-				[key]: { turns, failed: { ...asked, message: error.message } },
+				[key]: { turns, answers, failed: { ...asked, message: error.message } },
 			});
 		}
 	} finally {

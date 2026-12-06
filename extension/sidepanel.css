@@ -339,6 +339,13 @@ details summary {
 	font-size: calc(12rem / 14);
 }
 
+.chat-divider {
+	margin: 0 0 12px;
+	color: var(--muted);
+	font-size: calc(12rem / 14);
+	text-align: center;
+}
+
 .chat-web {
 	margin-top: 0.75em;
 	padding-left: 10px;

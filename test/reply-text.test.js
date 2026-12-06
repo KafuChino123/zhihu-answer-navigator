@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseReply, placeWebCitations } from "../extension/reply-text.js";
+import {
+	parseReply,
+	placeWebCitations,
+	renumberTurn,
+} from "../extension/reply-text.js";
 
 test("splits paragraphs and turns answer markers into citation runs", () => {
 	assert.deepEqual(parseReply("先租更灵活[3]。\n\n  买房看长期[1，2]  \n", 5), [
@@ -56,4 +60,25 @@ test("keeps a web reference in the paragraph its cited text ends", () => {
 	]);
 	// "[1]" in a supplement is text, not a Zhihu answer number.
 	assert.deepEqual(paragraphs, [["第一段。", [1]], ["第二段[1]。"]]);
+});
+
+test("puts a turn from before a reanalysis in the new analysis's numbering", () => {
+	const answer = (id) => ({ id, url: `https://zhihu/${id}`, excerpt: id });
+	const before = ["a", "b", "c"].map(answer);
+	const after = ["c", "a", "d"].map(answer);
+	const turn = {
+		question: "展开",
+		answerId: "b",
+		quote: { text: "片段", answerId: "c" },
+		reply: {
+			text: "先租[1]。买房[2][3]，见[1，2]。",
+			web: { text: "网页[1]" },
+		},
+	};
+	assert.deepEqual(renumberTurn(turn, before, after), {
+		question: "展开",
+		answerId: undefined,
+		quote: { text: "片段", answerId: "c" },
+		reply: { text: "先租[2]。买房[1]，见[2]。", web: { text: "网页[1]" } },
+	});
 });

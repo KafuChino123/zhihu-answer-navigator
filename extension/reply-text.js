@@ -103,3 +103,33 @@ export function placeWebCitations(text, citations) {
 		pages,
 	};
 }
+
+/** @typedef {{ id: string, url: string, excerpt: string }} AnswerRef */
+
+/**
+ * An earlier turn as if it had been asked of another analysis: answer numbers
+ * in the reply and quoted answers are mapped by answer ID. Numbers and quotes
+ * of answers the other analysis lacks are dropped.
+ * @param {{ answerId?: string, quote?: { answerId?: string }, reply: { text: string } }} turn
+ * @param {AnswerRef[]} from The answers the turn was answered against.
+ * @param {AnswerRef[]} to
+ */
+export function renumberTurn(turn, from, to) {
+	const numbers = new Map(to.map((answer, index) => [answer.id, index + 1]));
+	const keep = (id) => (numbers.has(id) ? id : undefined);
+	return {
+		...turn,
+		answerId: keep(turn.answerId),
+		quote: turn.quote && { ...turn.quote, answerId: keep(turn.quote.answerId) },
+		reply: {
+			...turn.reply,
+			text: turn.reply.text.replace(MARKER, (_, list) => {
+				const mapped = list
+					.split(/[,，、]/)
+					.map((n) => numbers.get(from[Number(n) - 1]?.id))
+					.filter(Boolean);
+				return [...new Set(mapped)].map((n) => `[${n}]`).join("");
+			}),
+		},
+	};
+}

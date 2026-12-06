@@ -62,6 +62,12 @@ let openedOn;
 let starting;
 /** Set when the active tab moves on, until the panel shows the new page or closes. */
 let switching = false;
+/**
+ * Tabs the panel sent to a web search source, with the question they came
+ * from. Until such a tab is back on a question page, the panel stays on that
+ * question rather than closing.
+ */
+const awayFrom = new Map();
 const followUp = createFollowUpPanel(
 	(entry, question, asked) =>
 		chrome.runtime.sendMessage({
@@ -82,7 +88,7 @@ const followUp = createFollowUpPanel(
 document.body.append(followUp.dock, followUp.selectionAction);
 const reading = createReadingPanel({
 	send: (message) => chrome.runtime.sendMessage(message),
-	openAnswer: (url) => openAnswer(url),
+	openAnswer: (url) => openInTab(url),
 });
 resultEl.before(reading.section);
 
@@ -97,9 +103,10 @@ async function refresh() {
 	activeTab = tab;
 	const url = tab?.pendingUrl ?? tab?.url;
 	const id = parseQuestionId(url);
+	if (id) awayFrom.delete(tab.id);
 	current = id
 		? { id, answerId: parseAnswerId(url), title: cleanQuestionTitle(tab.title) }
-		: null;
+		: (awayFrom.get(tab?.id) ?? null);
 	if (openedOn === undefined) openedOn = current?.id ?? null;
 	if (switching && !current) {
 		await chrome.sidePanel.close({ windowId });
@@ -227,7 +234,7 @@ function renderCurrent() {
 			: undefined;
 	followUp.render(
 		entry,
-		entry && store[followUpKey(entry)],
+		entry && store[followUpKey(entry.questionId)],
 		busy,
 		findAnswer(current.answerId),
 	);
@@ -355,7 +362,7 @@ async function openQuestion(id) {
  * Show an answer in the question's own tab. The answer page belongs to the same
  * question, so the panel keeps showing this analysis where the reader left it.
  */
-function openAnswer(url) {
+function openInTab(url) {
 	return chrome.tabs.update(activeTab.id, { url });
 }
 
@@ -410,17 +417,10 @@ resultEl.addEventListener("click", (event) => {
 	if (!link || event.button !== 0) return;
 	if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 	event.preventDefault();
-	if (link.hostname === "www.zhihu.com" && !link.closest(".chat-web")) {
-		openAnswer(link.href);
-		return;
+	if (link.closest(".chat-web")) {
+		awayFrom.set(activeTab.id, { ...current, answerId: null });
 	}
-	// Other pages, such as web search sources, open in a tab next to the Zhihu
-	// page without switching to it, so the panel stays on the question.
-	chrome.tabs.create({
-		url: link.href,
-		active: false,
-		index: activeTab.index + 1,
-	});
+	openInTab(link.href);
 });
 chrome.tabs.onActivated.addListener((info) => {
 	if (info.windowId === windowId) follow();

@@ -332,7 +332,8 @@ export function createFollowUpPanel(send, findAuthor) {
 		);
 	}
 
-	function fillReply(body, { text, truncated = false, web }, streaming) {
+	/** @param {import("./reply-text.js").AnswerRef[]} cited The answers of the analysis the turn was asked of. */
+	function fillReply(body, { text, truncated = false, web }, streaming, cited) {
 		if (!text.trim() && !web) {
 			body.replaceChildren(
 				el(
@@ -345,7 +346,7 @@ export function createFollowUpPanel(send, findAuthor) {
 			);
 			return;
 		}
-		const paragraphs = parseReply(text, answers.length).map((parts) =>
+		const paragraphs = parseReply(text, cited.length).map((parts) =>
 			el(
 				"p",
 				{},
@@ -353,8 +354,8 @@ export function createFollowUpPanel(send, findAuthor) {
 					typeof part === "string"
 						? part
 						: renderCitations(
-								part.map((n) => answers[n - 1].id),
-								answers,
+								part.map((n) => cited[n - 1].id),
+								cited,
 							),
 				),
 			),
@@ -442,12 +443,16 @@ export function createFollowUpPanel(send, findAuthor) {
 		);
 	}
 
-	function turnView(turn, streaming) {
+	/** @param {boolean} reanalyzed Whether the turn follows turns asked of an earlier analysis. */
+	function turnView(turn, streaming, cited, reanalyzed) {
 		const reply = el("div", { className: "chat-reply" });
-		fillReply(reply, turn.reply ?? turn, streaming);
+		fillReply(reply, turn.reply ?? turn, streaming, cited);
 		const view = el(
 			"li",
 			{ className: "chat-turn" },
+			...(reanalyzed
+				? [el("p", { className: "chat-divider" }, "以下追问基于重新分析的结果")]
+				: []),
 			userBubble(turn),
 			el(
 				"div",
@@ -473,16 +478,30 @@ export function createFollowUpPanel(send, findAuthor) {
 
 	function drawThread(chat) {
 		const turns = chat?.turns ?? [];
+		const view = (turn, previous, streaming) =>
+			turnView(
+				turn,
+				streaming,
+				chat.answers[turn.analyzedAt],
+				previous !== undefined && previous.analyzedAt !== turn.analyzedAt,
+			);
 		if (turns.length !== drawnCount) {
 			drawnCount = turns.length;
 			pendingView = undefined;
-			thread.replaceChildren(...turns.map((turn) => turnView(turn, false)));
+			thread.replaceChildren(
+				...turns.map((turn, index) => view(turn, turns[index - 1], false)),
+			);
 		}
 		if (chat?.pending) {
 			if (pendingView) {
-				fillReply(pendingView.reply, chat.pending, true);
+				fillReply(
+					pendingView.reply,
+					chat.pending,
+					true,
+					chat.answers[chat.pending.analyzedAt],
+				);
 			} else {
-				pendingView = turnView(chat.pending, true);
+				pendingView = view(chat.pending, turns.at(-1), true);
 				thread.append(pendingView);
 				if (scrollToNew === key) {
 					scrollToNew = undefined;
@@ -505,7 +524,7 @@ export function createFollowUpPanel(send, findAuthor) {
 	function render(nextEntry, chat, busy = false, answer) {
 		const nextKey =
 			nextEntry?.result.provenance === "live"
-				? followUpKey(nextEntry)
+				? followUpKey(nextEntry.questionId)
 				: undefined;
 		entry = nextEntry;
 		answers = nextEntry?.result.answers ?? [];
