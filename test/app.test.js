@@ -251,6 +251,44 @@ test("a failed fresh analysis leaves the previous one in place", async () => {
 	await response.text();
 });
 
+test("a follow-up during a fresh analysis uses the one it replaces", async () => {
+	let release;
+	const gate = new Promise((resolve) => {
+		release = resolve;
+	});
+	const { app, calls } = appWith(async () => {
+		if (calls.messages.length === 2) {
+			await gate;
+			throw new Error("upstream down");
+		}
+		return validAnalysis;
+	});
+	const earlier = await (await post(app, { questionId: "123" })).json();
+	const rerun = post(app, { questionId: "123", fresh: true });
+	while (calls.messages.length < 2) {
+		await new Promise((resolve) => setTimeout(resolve, 1));
+	}
+	const response = followUp(app, earlier.analyzedAt);
+	// The rerun fails only once the follow-up is waiting for an analysis.
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	release();
+	assert.equal((await rerun).status, 500);
+	assert.equal((await response).status, 200);
+});
+
+test("limits fresh analyses more tightly than other requests", async () => {
+	const { app, calls } = appWith(validAnalysis);
+	for (let n = 0; n < 5; n++) {
+		const response = await post(app, { questionId: "123", fresh: true });
+		assert.equal(response.status, 200);
+	}
+	const limited = await post(app, { questionId: "123", fresh: true });
+	assert.equal(limited.status, 429);
+	assert.equal((await limited.json()).error.code, "rate_limited");
+	assert.equal(calls.messages.length, 5);
+	assert.equal((await post(app, { questionId: "123" })).status, 200);
+});
+
 test("does not cache a failed analysis", async () => {
 	let attempts = 0;
 	const { app } = appWith(async () => {
