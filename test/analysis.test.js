@@ -32,10 +32,20 @@ test("accepts an analysis grounded in the sample", () => {
 	validateAnalysis(analysis(), sample);
 });
 
+test("accepts grounded output longer than the prompt asks for", () => {
+	const point = { text: "理由", sourceAnswerIds: ["1"] };
+	validateAnalysis(
+		analysis({
+			summary: Array(4).fill(point),
+			groups: Array(9).fill(group({ points: Array(5).fill(point) })),
+		}),
+		sample,
+	);
+});
+
 test("rejects ungrounded summaries", () => {
 	const cases = {
 		"no summary": [],
-		"too many sentences": Array(4).fill({ text: "句", sourceAnswerIds: ["1"] }),
 		"blank sentence": [{ text: "  ", sourceAnswerIds: ["1"] }],
 		"sentence without sources": [{ text: "句", sourceAnswerIds: [] }],
 		"sentence cites invented ID": [{ text: "句", sourceAnswerIds: ["999"] }],
@@ -61,12 +71,7 @@ test("rejects groups with invented or mismatched answer IDs", () => {
 		"duplicate member": [group({ answerIds: ["1", "1"] })],
 		"empty group": [group({ answerIds: [] })],
 		"blank title": [group({ title: " " })],
-		"too many points": [
-			group({
-				points: Array(4).fill({ text: "理由", sourceAnswerIds: ["1"] }),
-			}),
-		],
-		"too many groups": Array(9).fill(group()),
+		"group without points": [group({ points: [] })],
 		"no groups": [],
 	};
 	for (const [name, groups] of Object.entries(cases)) {

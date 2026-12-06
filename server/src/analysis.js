@@ -3,6 +3,8 @@ import { AppError } from "./errors.js";
 
 const MAX_EXCERPT_CHARS = 800;
 const MAX_EVIDENCE_CHARS = 30_000;
+// Length guidance for the prompt. Validation does not enforce it: a longer
+// answer is still grounded, and rejecting it would fail the whole analysis.
 const MAX_GROUPS = 8;
 const MAX_POINTS = 3;
 const MAX_SUMMARY = 3;
@@ -134,14 +136,11 @@ export function validateAnalysis({ summary, groups }, sampleIds) {
 		}
 	};
 
-	if (summary.length === 0 || summary.length > MAX_SUMMARY)
-		throw invalid(`总体概括应为 1 到 ${MAX_SUMMARY} 句。`);
+	if (summary.length === 0) throw invalid("缺少总体概括。");
 	for (const sentence of summary)
 		checkCitations("总体概括", sentence, sampleIds);
 
 	if (groups.length === 0) throw invalid("没有任何分组。");
-	if (groups.length > MAX_GROUPS)
-		throw invalid(`分组数 ${groups.length} 超过上限。`);
 
 	for (const [index, group] of groups.entries()) {
 		const label = `第 ${index + 1} 组`;
@@ -154,8 +153,7 @@ export function validateAnalysis({ summary, groups }, sampleIds) {
 			if (!sampleIds.has(id))
 				throw invalid(`${label}引用了不存在的回答 ${id}。`);
 		}
-		if (group.points.length === 0 || group.points.length > MAX_POINTS)
-			throw invalid(`${label}的要点数应为 1 到 ${MAX_POINTS} 条。`);
+		if (group.points.length === 0) throw invalid(`${label}没有要点。`);
 		for (const point of group.points) checkCitations(label, point, members);
 	}
 }
