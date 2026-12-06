@@ -356,7 +356,17 @@ export function createFollowUpPanel(send, findAuthor) {
 			streaming,
 			truncated: turn.reply?.truncated,
 		});
-		const view = el("li", { className: "chat-turn" }, userBubble(turn), reply);
+		const view = el(
+			"li",
+			{ className: "chat-turn" },
+			userBubble(turn),
+			el(
+				"div",
+				{ className: "chat-answer" },
+				el("img", { className: "ai-mark", src: "icons/icon-48.png", alt: "" }),
+				reply,
+			),
+		);
 		view.reply = reply;
 		return view;
 	}

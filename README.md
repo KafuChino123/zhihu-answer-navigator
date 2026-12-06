@@ -1,4 +1,4 @@
-# 知乎回答导航 Zhihu Answer Navigator
+# 知乎观点导航——山竹 Zhihu Answer Navigator
 
 A Chrome side panel for Zhihu question pages. It samples up to 30 answer summaries from the Zhihu Open API, has one DeepSeek call classify the question (knowledge, recommendations, methods, experiences, explanations, evaluations, or stances), write its own calibrated judgment, and group the answers, linking every sentence back to the original answers. Results are kept per question for the browser session, so switching tabs never loses them.
 

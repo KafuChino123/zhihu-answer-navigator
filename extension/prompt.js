@@ -24,10 +24,10 @@ shadow.innerHTML = `
 		font: 13px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
 	}
 </style>
-<div class="card" role="dialog" aria-label="知乎回答导航">
+<div class="card" role="dialog" aria-label="知乎观点导航——山竹">
 	<div>
 		<p>用 AI 速览这道题的回答</p>
-		<small>知乎回答导航</small>
+		<small>知乎观点导航——山竹</small>
 	</div>
 	<button class="open" type="button">打开侧边栏</button>
 	<button class="close" type="button" aria-label="关闭">×</button>

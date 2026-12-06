@@ -98,6 +98,13 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 	background: var(--bg-2); font-size: 14px; line-height: 1.7;
 }
 .reply.pending { color: var(--mute); }
+.answer {
+	display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; align-items: start;
+	justify-self: start; max-width: 94%;
+}
+.answer .reply { max-width: none; }
+.mark { width: 22px; height: 22px; border-radius: 6px; flex: none; }
+.answer .mark { margin-top: 6px; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .tag {
 	display: inline-flex; align-items: center; padding: 0 8px; border-radius: 4px;
@@ -258,6 +265,14 @@ button.quote:hover { text-decoration: underline; text-decoration-color: var(--bl
 		node.append(...children.flat().filter((c) => c != null && c !== false));
 		return node;
 	}
+
+	/** 山竹's avatar marks what the AI says, as in the side panel. */
+	const AVATAR =
+		globalThis.chrome?.runtime?.getURL?.("icons/icon-48.png") ??
+		"icons/icon-48.png";
+	const mark = () => h("img", { className: "mark", src: AVATAR, alt: "" });
+	const aiReply = (...children) =>
+		h("div", { className: "answer" }, mark(), ...children);
 
 	const answerUrl = (questionId, answerId) =>
 		`https://www.zhihu.com/question/${questionId}/answer/${answerId}`;
@@ -469,7 +484,7 @@ button.quote:hover { text-decoration: underline; text-decoration-color: var(--bl
 								"li",
 								{ className: "turn" },
 								h("p", { className: "ask" }, view.asking),
-								h("p", { className: "reply pending" }, "正在查原文……"),
+								aiReply(h("p", { className: "reply pending" }, "正在查原文……")),
 							),
 					),
 				view.askError &&
@@ -523,39 +538,41 @@ button.quote:hover { text-decoration: underline; text-decoration-color: var(--bl
 				"li",
 				{ className: "turn" },
 				h("p", { className: "ask" }, turn.question),
-				h(
-					"div",
-					{ className: "reply" },
-					h("p", {}, turn.answer),
+				aiReply(
 					h(
 						"div",
-						{ className: "tags" },
-						turn.covered
-							? facts.length > 0 &&
-									h(
-										"span",
-										{
-											className: "tag source",
-											title: `作者写到：\n${facts.join("\n")}`,
-										},
-										"依据原文",
-									)
-							: h("span", { className: "tag none" }, "作者没有提到"),
-						turn.supplements.map((i) => {
-							const supplement = view.supplements[i];
-							if (!supplement) return null;
-							return h(
-								"a",
-								{
-									className: "tag",
-									href: answerUrl(view.questionId, supplement.answerId),
-									target: "_blank",
-									rel: "noopener",
-									title: "另一位答主的回答，在新标签页打开",
-								},
-								`另一位答主 · ${supplement.author ?? "匿名"} ↗`,
-							);
-						}),
+						{ className: "reply" },
+						h("p", {}, turn.answer),
+						h(
+							"div",
+							{ className: "tags" },
+							turn.covered
+								? facts.length > 0 &&
+										h(
+											"span",
+											{
+												className: "tag source",
+												title: `作者写到：\n${facts.join("\n")}`,
+											},
+											"依据原文",
+										)
+								: h("span", { className: "tag none" }, "作者没有提到"),
+							turn.supplements.map((i) => {
+								const supplement = view.supplements[i];
+								if (!supplement) return null;
+								return h(
+									"a",
+									{
+										className: "tag",
+										href: answerUrl(view.questionId, supplement.answerId),
+										target: "_blank",
+										rel: "noopener",
+										title: "另一位答主的回答，在新标签页打开",
+									},
+									`另一位答主 · ${supplement.author ?? "匿名"} ↗`,
+								);
+							}),
+						),
 					),
 				),
 			);
@@ -784,6 +801,7 @@ button.quote:hover { text-decoration: underline; text-decoration-color: var(--bl
 				h(
 					"div",
 					{ className: "gap-head" },
+					mark(),
 					h("span", { className: "gap-title" }, "一问之差"),
 					tag && h("span", { className: "tag" }, tag),
 				),

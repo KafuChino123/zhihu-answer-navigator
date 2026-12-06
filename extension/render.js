@@ -131,6 +131,11 @@ export function renderAnalysis(
 			el(
 				"div",
 				{ className: "overview-head" },
+				el("img", {
+					className: "ai-mark",
+					src: "icons/icon-48.png",
+					alt: "",
+				}),
 				el("h2", {}, "AI 综合判断"),
 				el(
 					"span",

@@ -608,7 +608,7 @@ details summary {
 
 /* Leave room for the settings button. */
 .question {
-	padding-right: 28px;
+	padding-right: 0;
 }
 
 .settings-dialog {
@@ -867,4 +867,43 @@ details summary {
 	display: grid;
 	gap: 8px;
 	padding: 4px 12px 12px;
+}
+
+/* 山竹 is the brand mark only: the icon carries its plum and green, while
+   buttons, links and citations stay in Zhihu blue. */
+.brand {
+	display: flex;
+	gap: 6px;
+	align-items: center;
+	min-height: 24px;
+	padding-right: 32px;
+	font-weight: 600;
+}
+
+.brand img {
+	border-radius: 6px;
+}
+
+.brand small {
+	color: var(--muted);
+	font-size: calc(12rem / 14);
+	font-weight: 400;
+}
+
+.ai-mark {
+	width: 22px;
+	height: 22px;
+	flex: none;
+	border-radius: 6px;
+}
+
+.chat-answer {
+	display: grid;
+	grid-template-columns: 22px minmax(0, 1fr);
+	gap: 8px;
+	align-items: start;
+}
+
+.chat-answer .ai-mark {
+	margin-top: 3px;
 }
