@@ -124,6 +124,7 @@ export function renderAnalysis({
 			el(
 				"div",
 				{ className: "overview-head" },
+				el("h2", {}, "综合回答"),
 				el("span", { className: "type" }, vocab.label),
 				el(
 					"span",
@@ -132,11 +133,12 @@ export function renderAnalysis({
 				),
 			),
 			el(
-				"ul",
+				"p",
 				{ className: "summary" },
-				...summary.map((sentence) =>
-					el("li", {}, sentence.text, cites(sentence.sourceAnswerIds)),
-				),
+				...summary.flatMap((sentence) => [
+					sentence.text,
+					cites(sentence.sourceAnswerIds),
+				]),
 			),
 		),
 		el("h2", { className: "section-title" }, vocab.heading),
