@@ -21,7 +21,7 @@ export function createFollowUpPanel(send) {
 	});
 	const input = el("textarea", {
 		ariaLabel: "追问当前分析",
-		placeholder: "追问这道题…",
+		placeholder: "问点什么……",
 		maxLength: MAX_FOLLOW_UP_LENGTH,
 		rows: 1,
 		required: true,

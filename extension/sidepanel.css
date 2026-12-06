@@ -317,13 +317,14 @@ details summary {
 	min-height: 32px;
 	max-height: 84px;
 	width: 100%;
-	padding: 5px 0;
+	padding: max(0px, calc((32px - 1.5em) / 2)) 0;
 	border: 0;
 	outline: none;
 	background: transparent;
 	resize: none;
 	color: var(--text);
 	font: inherit;
+	line-height: 1.5;
 }
 
 .follow-up-send {
