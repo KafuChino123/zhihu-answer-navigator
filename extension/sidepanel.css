@@ -2,10 +2,11 @@
    whenever the header above the result is re-rendered. */
 html {
 	overflow-anchor: none;
+	scroll-padding-bottom: var(--follow-up-clearance, 0px);
 }
 
 main {
-	padding: 16px;
+	padding: 16px 16px calc(16px + var(--follow-up-clearance, 0px));
 	display: grid;
 	gap: 12px;
 }
@@ -240,72 +241,192 @@ details summary {
 	color: var(--blue);
 }
 
-.follow-up {
-	border: 1px solid var(--line);
-	border-radius: 6px;
-	padding: 10px 12px;
+.follow-up-dock {
+	position: fixed;
+	right: 14px;
+	bottom: 14px;
+	z-index: 2;
 }
 
-.follow-up h2 {
-	margin: 0 0 8px;
+.follow-up-dock.is-open {
+	left: 14px;
+}
+
+.follow-up-launch {
+	border-radius: 999px;
+	padding: 9px 19px;
+	font-weight: 600;
+	box-shadow: 0 4px 14px #1763c442;
+}
+
+.follow-up-composer {
+	padding: 8px;
+	border: 1px solid #dce5f0;
+	border-radius: 20px;
+	background: #fff;
+	box-shadow:
+		0 8px 28px #152f5129,
+		0 2px 6px #152f5110;
+}
+
+.follow-up-toolbar {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	margin-bottom: 4px;
+}
+
+.follow-up-toolbar:has(.follow-up-focus[hidden]) {
+	margin-bottom: 0;
+}
+
+.follow-up-collapse {
+	position: absolute;
+	top: -15px;
+	right: 8px;
+	width: 24px;
+	height: 24px;
+	padding: 0;
+	border-radius: 50%;
+	background: #fff;
+	border: 1px solid #dce5f0;
+	color: #546578;
+	line-height: 1;
+	font-size: 18px;
+}
+
+.follow-up-field {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: end;
+	gap: 6px;
+	padding: 5px 5px 5px 11px;
+	border: 1px solid #d7e1ee;
+	border-radius: 15px;
+	background: #f7f9fc;
+}
+
+.follow-up-field:focus-within {
+	border-color: #83b3f6;
+	box-shadow: 0 0 0 2px #dceaff;
+}
+
+.follow-up-field textarea {
+	box-sizing: border-box;
+	field-sizing: content;
+	min-height: 32px;
+	max-height: 84px;
+	width: 100%;
+	padding: 5px 0;
+	border: 0;
+	outline: none;
+	background: transparent;
+	resize: none;
+	color: var(--text);
+	font: inherit;
+}
+
+.follow-up-send {
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	border-radius: 50%;
+	font-size: 20px;
+	font-weight: 600;
+	line-height: 1;
+}
+
+.follow-up-send:disabled {
+	cursor: default;
+}
+
+.follow-up-status {
+	margin: 5px 5px 0;
+	font-size: 12px;
+}
+
+.follow-up-transcript {
+	padding-top: 10px;
+	border-top: 1px solid var(--line);
+}
+
+.follow-up-transcript h2 {
+	margin: 0 0 10px;
 	font-size: 14px;
 }
 
 .follow-up-thread {
+	display: grid;
+	gap: 14px;
 	list-style: none;
 	padding: 0;
 	margin: 0;
-	max-height: 32vh;
-	overflow-y: auto;
 }
 
 .follow-up-turn {
-	padding: 6px 0;
-	border-top: 1px solid var(--line);
+	display: grid;
+	gap: 8px;
 }
 
-.follow-up-turn p {
-	margin: 4px 0;
-	white-space: pre-wrap;
+.follow-up-message {
+	box-sizing: border-box;
+	padding: 8px 11px;
+	border-radius: 14px;
 	overflow-wrap: anywhere;
 }
 
-.answer-actions,
-.follow-up-references {
-	display: flex;
-	align-items: baseline;
-	gap: 8px;
-	flex-wrap: wrap;
+.follow-up-user {
+	justify-self: end;
+	max-width: 85%;
+	background: #e7f1ff;
+	border-bottom-right-radius: 4px;
 }
 
-.ask-about-answer,
-.follow-up-focus {
-	background: transparent;
-	color: var(--blue-dark);
-	padding: 2px 4px;
+.follow-up-assistant {
+	justify-self: start;
+	max-width: 95%;
+	background: #f3f5f8;
+	border-bottom-left-radius: 4px;
+}
+
+.follow-up-message p {
+	margin: 0;
+	white-space: pre-wrap;
+}
+
+.follow-up-quote {
+	margin: 0 0 6px;
+	padding-left: 8px;
+	border-left: 2px solid #9abef0;
+	color: #394e68;
 	font-size: 12px;
 }
 
-.ask-about-answer:hover,
+.follow-up-focus {
+	margin-right: auto;
+	max-width: calc(100% - 20px);
+	padding: 2px 8px;
+	border-radius: 999px;
+	background: #edf4ff;
+	color: var(--blue-dark);
+	font-size: 12px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.follow-up-collapse:hover,
 .follow-up-focus:hover {
-	background: var(--surface);
+	background: #e5edf8;
 }
 
-.follow-up form {
-	display: grid;
-	justify-items: start;
-	gap: 6px;
-	margin-top: 8px;
-}
-
-.follow-up textarea {
-	box-sizing: border-box;
-	width: 100%;
-	border: 1px solid var(--line);
-	border-radius: 4px;
-	padding: 6px 8px;
-	resize: vertical;
-	font: inherit;
+.follow-up-selection {
+	position: fixed;
+	z-index: 3;
+	padding: 5px 11px;
+	border-radius: 999px;
+	font-size: 12px;
+	box-shadow: 0 3px 10px #152f5140;
 }
 
 .history {

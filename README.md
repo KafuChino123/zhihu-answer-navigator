@@ -2,7 +2,7 @@
 
 A Chrome side panel for Zhihu question pages. It samples up to 30 answer summaries from the Zhihu Open API, has one DeepSeek call classify the question (knowledge, recommendations, methods, experiences, explanations, evaluations, or stances), write its own calibrated judgment, and group the answers, linking every sentence back to the original answers. Results are kept per question for the browser session, so switching tabs never loses them.
 
-After a live analysis, use **继续追问** under the summary. Follow-ups use the same answer excerpts and link their references to the original answers. **追问这条** focuses the next turn on a specific answer. Each analysis keeps its conversation in the current browser session.
+After a live analysis, open **继续追问** at the bottom right. Send a message to start a conversation below the grouped answers. Follow-ups use the same answer excerpts and link their references to the original answers. Open an original answer to follow up on that answer, or select text in the side panel or on the Zhihu page to quote it in your next message. Each analysis keeps its conversation in the current browser session.
 
 By default a hosted backend runs the analysis, so readers need no setup. Readers can instead enter their own Zhihu Open Platform Access Secret and DeepSeek API key in the settings (the gear at the panel's top right, or **选项** in the toolbar icon's menu); the extension then calls both services directly. The keys stay in that browser's local storage.
 

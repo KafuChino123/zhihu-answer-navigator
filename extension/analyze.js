@@ -81,7 +81,13 @@ export async function analyze({ questionId, title }) {
 }
 
 /** Run a turn against the saved analysis, even if the reader switches tabs. */
-export async function followUp({ questionId, analyzedAt, question, answerId }) {
+export async function followUp({
+	questionId,
+	analyzedAt,
+	question,
+	answerId,
+	quote,
+}) {
 	const key = followUpKey({ questionId, analyzedAt });
 	if (running.has(key)) return;
 	running.add(key);
@@ -101,7 +107,7 @@ export async function followUp({ questionId, analyzedAt, question, answerId }) {
 		}
 
 		const turns = chat?.turns ?? [];
-		const pending = { question, answerId };
+		const pending = { question, answerId, quote };
 		await store.set({ [key]: { turns, pending } });
 		try {
 			const request = {

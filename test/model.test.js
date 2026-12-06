@@ -59,6 +59,7 @@ const followUpRequest = {
 	analyzedAt: 100,
 	question: "展开这条回答",
 	answerId: "72",
+	quote: "先租比较灵活",
 	turns: [
 		{
 			question: "先列出不同做法",
@@ -97,6 +98,7 @@ test("continues the conversation using numbered excerpts and the selected answer
 	assert.deepEqual(JSON.parse(latestQuestion.content), {
 		question: "展开这条回答",
 		answerId: "72",
+		quote: "先租比较灵活",
 	});
 });
 

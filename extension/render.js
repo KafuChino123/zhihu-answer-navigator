@@ -43,24 +43,7 @@ export function renderAnalysis(
 	const assigned = new Set(groups.flatMap((group) => group.answerIds));
 	const unassigned = answers.filter((answer) => !assigned.has(answer.id));
 
-	const cites = (ids) => {
-		const shown = ids
-			.slice(0, MAX_INLINE_CITES)
-			.map((id) =>
-				answerLink(answerById.get(id), String(indexById.get(id)), "cite"),
-			);
-		const rest = ids.length - shown.length;
-		return el(
-			"sup",
-			{ className: "cites" },
-			...shown.flatMap((link, i) => (i === 0 ? [link] : [",", link])),
-			...(rest > 0
-				? [el("span", { title: `另有 ${rest} 条回答` }, ` +${rest}`)]
-				: []),
-		);
-	};
-
-	// Cited sentences read as one paragraph, each followed by its sources.
+	const cites = (ids) => renderCitations(ids, answers);
 	const prose = (className, sentences) =>
 		el(
 			"p",
@@ -82,12 +65,7 @@ export function renderAnalysis(
 					{},
 					el("span", { className: "index" }, `#${indexById.get(id)}`),
 					el("p", { className: "excerpt" }, answer.excerpt),
-					el(
-						"div",
-						{ className: "answer-actions" },
-						answerLink(answer, "查看原回答"),
-						...(followUp ? [askAboutButton(id)] : []),
-					),
+					answerLink(answer, "查看原回答"),
 				);
 			}),
 		);
@@ -149,7 +127,6 @@ export function renderAnalysis(
 				`${vocab.label} · 基于 ${analyzedCount} 条回答摘要 · ${groups.length} ${vocab.unit}`,
 			),
 		),
-		...(followUp ? [followUp] : []),
 		el("h2", { className: "section-title" }, vocab.heading),
 		...groups.map(groupCard),
 		...(unassigned.length > 0
@@ -168,6 +145,7 @@ export function renderAnalysis(
 					),
 				]
 			: []),
+		...(followUp ? [followUp] : []),
 	];
 }
 
@@ -185,15 +163,24 @@ export function answerLink(answer, label, className = "") {
 	);
 }
 
-export function askAboutButton(id) {
+export function renderCitations(ids, answers) {
+	if (ids.length === 0) return el("span");
+	const shown = ids.slice(0, MAX_INLINE_CITES).map((id) => {
+		const index = answers.findIndex((answer) => answer.id === id);
+		const answer = answers[index];
+		const link = answerLink(answer, String(index + 1), "cite");
+		link.ariaLabel = `查看原回答 ${index + 1}`;
+		link.title = answer.excerpt.slice(0, 120);
+		return link;
+	});
+	const rest = ids.length - shown.length;
 	return el(
-		"button",
-		{
-			type: "button",
-			className: "ask-about-answer",
-			value: id,
-		},
-		"追问这条",
+		"sup",
+		{ className: "cites" },
+		...shown.flatMap((link, index) => (index === 0 ? [link] : [",", link])),
+		...(rest > 0
+			? [el("span", { title: `另有 ${rest} 条回答` }, ` +${rest}`)]
+			: []),
 	);
 }
 

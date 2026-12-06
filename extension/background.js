@@ -1,5 +1,7 @@
 import { analyze, followUp } from "./analyze.js";
-import { parseQuestionId } from "./question.js";
+import { MAX_QUOTE_LENGTH } from "./core/follow-up.js";
+import { parseAnswerId, parseQuestionId } from "./question.js";
+import { PAGE_QUOTE } from "./session.js";
 
 const OPEN_WINDOWS_KEY = "openPanelWindows";
 
@@ -59,6 +61,20 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
 	if (message.type === "open-panel") {
 		// Must run inside the user gesture that sent the message.
 		chrome.sidePanel.open({ windowId: tab.windowId });
+		const questionId = parseQuestionId(tab.url);
+		const quote =
+			typeof message.quote === "string"
+				? message.quote.trim().slice(0, MAX_QUOTE_LENGTH)
+				: "";
+		if (questionId && quote) {
+			chrome.storage.session.set({
+				[PAGE_QUOTE + tab.id]: {
+					questionId,
+					answerId: parseAnswerId(tab.url),
+					quote,
+				},
+			});
+		}
 	}
 });
 

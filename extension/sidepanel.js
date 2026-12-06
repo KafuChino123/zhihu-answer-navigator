@@ -1,11 +1,16 @@
 import { createFollowUpPanel } from "./follow-up-panel.js";
-import { cleanQuestionTitle, parseQuestionId } from "./question.js";
+import {
+	cleanQuestionTitle,
+	parseAnswerId,
+	parseQuestionId,
+} from "./question.js";
 import { el, renderAnalysis, typeLabel } from "./render.js";
 import {
 	ANALYSIS,
 	ERROR,
 	followUpKey,
 	idsUnder,
+	PAGE_QUOTE,
 	PENDING,
 	VIEW,
 } from "./session.js";
@@ -26,24 +31,25 @@ const historyList = document.getElementById("history-list");
  */
 const store = await chrome.storage.session.get(null);
 
-/** @type {{ id: string, title?: string } | null} */
+/** @type {{ id: string, answerId: string | null, title?: string } | null} */
 let current = null;
 let shownEntry;
 /** The panel is shared by all tabs in its window and follows the active one. */
 const windowId = (await chrome.windows.getCurrent()).id;
 let activeTab;
 let refreshSeq = 0;
-const followUp = createFollowUpPanel((entry, question, answerId) =>
+const followUp = createFollowUpPanel((entry, question, selection) =>
 	chrome.runtime.sendMessage({
 		type: "follow-up",
 		request: {
 			questionId: entry.questionId,
 			analyzedAt: entry.analyzedAt,
 			question,
-			answerId,
+			...selection,
 		},
 	}),
 );
+document.body.append(followUp.dock, followUp.selectionAction);
 
 /** Show the active tab's question. Resolves to false if a newer call took over. */
 async function refresh() {
@@ -51,8 +57,11 @@ async function refresh() {
 	const [tab] = await chrome.tabs.query({ active: true, windowId });
 	if (seq !== refreshSeq) return false;
 	activeTab = tab;
-	const id = parseQuestionId(tab?.pendingUrl ?? tab?.url);
-	current = id ? { id, title: cleanQuestionTitle(tab.title) } : null;
+	const url = tab?.pendingUrl ?? tab?.url;
+	const id = parseQuestionId(url);
+	current = id
+		? { id, answerId: parseAnswerId(url), title: cleanQuestionTitle(tab.title) }
+		: null;
 	render();
 	return true;
 }
@@ -115,7 +124,29 @@ function renderCurrent() {
 		setStatus(error, true);
 	}
 	showEntry(entry);
-	followUp.render(entry, entry && store[followUpKey(entry)], busy);
+	const answers = entry?.result.answers ?? [];
+	const findAnswer = (id) =>
+		id
+			? answers.find(
+					(answer) => answer.id === id || parseAnswerId(answer.url) === id,
+				)
+			: undefined;
+	followUp.render(
+		entry,
+		entry && store[followUpKey(entry)],
+		busy,
+		findAnswer(current.answerId),
+	);
+	const quoteKey = PAGE_QUOTE + activeTab.id;
+	const selection = store[quoteKey];
+	if (
+		entry?.result.provenance === "live" &&
+		selection?.questionId === current.id
+	) {
+		delete store[quoteKey];
+		chrome.storage.session.remove(quoteKey);
+		followUp.selectQuote(selection.quote, findAnswer(selection.answerId)?.id);
+	}
 	resultEl.classList.toggle("stale", busy);
 }
 
@@ -127,7 +158,7 @@ function showEntry(entry) {
 	if (entry === shownEntry) return;
 	shownEntry = entry;
 	const chat =
-		entry?.result.provenance === "live" ? followUp.element : undefined;
+		entry?.result.provenance === "live" ? followUp.transcript : undefined;
 	resultEl.replaceChildren(
 		...(entry ? renderAnalysis(entry.result, chat) : []),
 	);
@@ -257,11 +288,6 @@ document.addEventListener("scroll", () => {
 // toggle does not bubble.
 resultEl.addEventListener("toggle", saveView, true);
 resultEl.addEventListener("click", (event) => {
-	const source = event.target.closest(".ask-about-answer");
-	if (source) {
-		followUp.selectAnswer(source.value);
-		return;
-	}
 	const link = event.target.closest("a[href]");
 	// Modified and middle clicks keep the browser's own new-tab behavior.
 	if (!link || event.button !== 0) return;

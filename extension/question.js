@@ -1,4 +1,4 @@
-const QUESTION_PATH = /^\/question\/(\d+)(?:\/answer\/\d+)?\/?$/;
+const QUESTION_PATH = /^\/question\/(\d+)(?:\/answer\/(\d+))?\/?$/;
 
 /**
  * Extract the question ID from a Zhihu question or answer page URL.
@@ -6,11 +6,19 @@ const QUESTION_PATH = /^\/question\/(\d+)(?:\/answer\/\d+)?\/?$/;
  * @returns {string | null}
  */
 export function parseQuestionId(value) {
+	return parseQuestionPath(value)?.[1] ?? null;
+}
+
+export function parseAnswerId(value) {
+	return parseQuestionPath(value)?.[2] ?? null;
+}
+
+function parseQuestionPath(value) {
 	const url = value ? URL.parse(value) : null;
 	if (url?.protocol !== "https:" || url.hostname !== "www.zhihu.com") {
 		return null;
 	}
-	return QUESTION_PATH.exec(url.pathname)?.[1] ?? null;
+	return QUESTION_PATH.exec(url.pathname);
 }
 
 /**

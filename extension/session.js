@@ -11,6 +11,7 @@ export const ERROR = "error:";
 /** @type {string} The reader's place: { analyzedAt, scrollTop, open }. */
 export const VIEW = "view:";
 export const FOLLOW_UP = "follow-up:";
+export const PAGE_QUOTE = "page-quote:";
 
 /** Each version of a question's analysis has its own conversation and sources. */
 export const followUpKey = ({ questionId, analyzedAt }) =>
