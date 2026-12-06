@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>知乎回答导航 · 设置</title>
+		<link rel="stylesheet" href="base.css" />
+		<link rel="stylesheet" href="options.css" />
+		<script type="module" src="options.js"></script>
+	</head>
+	<body>
+		<main>
+			<section>
+				<h3>分析服务</h3>
+				<p id="keys-mode" class="mode"></p>
+				<p class="hint">
+					默认由托管服务分析，无需配置。也可以填写自己的密钥：扩展会直接调用知乎开放平台和 DeepSeek，不经过托管服务，额度和费用记在你自己的账户上。密钥只保存在这台电脑的浏览器里。
+				</p>
+			</section>
+			<form id="keys-form">
+				<label>
+					<span>知乎开放平台 Access Secret ·
+						<a href="https://developer.zhihu.com/" target="_blank" rel="noopener">去获取</a></span>
+					<input name="zhihuAccessSecret" type="password" autocomplete="off" required pattern=".*\S.*" />
+				</label>
+				<label>
+					<span>DeepSeek API Key ·
+						<a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">去获取</a></span>
+					<input name="deepseekApiKey" type="password" autocomplete="off" required pattern=".*\S.*" />
+				</label>
+				<div class="keys-actions">
+					<button type="submit">保存并使用</button>
+					<button id="clear-keys" type="button" class="secondary">改用托管服务</button>
+				</div>
+			</form>
+		</main>
+	</body>
+</html>

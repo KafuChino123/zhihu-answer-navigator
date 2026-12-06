@@ -1,28 +1,7 @@
-:root {
-	--blue: #1772f6;
-	--blue-dark: #0e5ac7;
-	--text: #191b1f;
-	--muted: #8491a5;
-	--line: #ebeced;
-	--surface: #f6f6f6;
-	--error: #c33;
-	color-scheme: light;
-	font-family:
-		-apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei",
-		sans-serif;
-	font-size: 14px;
-	line-height: 1.6;
-	color: var(--text);
-}
-
 /* The panel restores scroll per question itself; anchoring would drift it
    whenever the header above the result is re-rendered. */
 html {
 	overflow-anchor: none;
-}
-
-body {
-	margin: 0;
 }
 
 main {
@@ -42,30 +21,6 @@ main {
 	font-size: 15px;
 }
 
-.hint {
-	margin: 0;
-	color: var(--muted);
-}
-
-button {
-	padding: 8px 16px;
-	border: 0;
-	border-radius: 4px;
-	background: var(--blue);
-	color: white;
-	font: inherit;
-	cursor: pointer;
-}
-
-button:hover {
-	background: var(--blue-dark);
-}
-
-button:disabled {
-	opacity: 0.6;
-	cursor: progress;
-}
-
 .status {
 	margin: 0;
 	color: var(--muted);
@@ -73,17 +28,6 @@ button:disabled {
 
 .status.error {
 	color: var(--error);
-}
-
-button.secondary {
-	padding: 4px 12px;
-	border: 1px solid var(--blue);
-	background: white;
-	color: var(--blue);
-}
-
-button.secondary:hover {
-	background: #eef4ff;
 }
 
 .actions {
@@ -328,39 +272,59 @@ details summary {
 	color: var(--muted);
 }
 
-.settings {
-	border-top: 1px solid var(--line);
-	padding-top: 8px;
-	font-size: 13px;
-}
-
-.settings summary {
+.icon-button {
+	display: grid;
+	place-items: center;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	border-radius: 50%;
+	background: transparent;
 	color: var(--muted);
-	cursor: pointer;
 }
 
-.settings form {
-	display: grid;
-	gap: 10px;
+.settings-button {
+	position: fixed;
+	top: 8px;
+	right: 8px;
 }
 
-.settings label {
-	display: grid;
-	gap: 4px;
+.icon-button:hover {
+	background: var(--surface);
+	color: var(--text);
 }
 
-.settings input {
-	padding: 6px 8px;
-	border: 1px solid var(--line);
-	border-radius: 4px;
-	font: inherit;
+/* Leave room for the settings button. */
+.question {
+	padding-right: 28px;
 }
 
-.settings a {
-	color: var(--blue);
+.settings-dialog {
+	width: min(360px, calc(100vw - 32px));
+	padding: 0;
+	border: 0;
+	border-radius: 8px;
+	box-shadow: 0 8px 32px rgb(0 0 0 / 0.2);
 }
 
-.keys-actions {
+.settings-dialog::backdrop {
+	background: rgb(0 0 0 / 0.3);
+}
+
+.settings-dialog header {
 	display: flex;
-	gap: 8px;
+	align-items: center;
+	justify-content: space-between;
+	padding: 8px 8px 0 16px;
+}
+
+.settings-dialog h2 {
+	margin: 0;
+	font-size: 15px;
+}
+
+.settings-dialog iframe {
+	display: block;
+	width: 100%;
+	border: 0;
 }

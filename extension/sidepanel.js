@@ -249,5 +249,16 @@ chrome.tabs.onUpdated.addListener((_tabId, change, tab) => {
 	if (change.url || change.status === "loading") follow();
 	else if (change.title) refresh();
 });
+const settingsDialog = document.getElementById("settings-dialog");
+const settingsFrame = settingsDialog.querySelector("iframe");
+document.getElementById("open-settings").addEventListener("click", () => {
+	settingsDialog.showModal();
+	// The settings page shares this origin, so the frame can fit its height
+	// once the open dialog lays it out.
+	settingsFrame.style.height = `${settingsFrame.contentDocument.body.scrollHeight}px`;
+});
+document
+	.getElementById("close-settings")
+	.addEventListener("click", () => settingsDialog.close());
 // Opened from the toolbar on another page, the panel stays until the tab moves on.
 refresh();

@@ -2,7 +2,7 @@
 
 A Chrome side panel for Zhihu question pages. It samples up to 30 answer summaries from the Zhihu Open API, has one DeepSeek call classify the question (knowledge, recommendations, methods, experiences, explanations, evaluations, or stances), write its own calibrated judgment, and group the answers, linking every sentence back to the original answers. Results are kept per question for the browser session, so switching tabs never loses them.
 
-By default a hosted backend runs the analysis, so readers need no setup. Readers can instead enter their own Zhihu Open Platform Access Secret and DeepSeek API key under **密钥设置** in the panel; the extension then calls both services directly. The keys stay in that browser's local storage.
+By default a hosted backend runs the analysis, so readers need no setup. Readers can instead enter their own Zhihu Open Platform Access Secret and DeepSeek API key in the settings (the gear at the panel's top right, or **选项** in the toolbar icon's menu); the extension then calls both services directly. The keys stay in that browser's local storage.
 
 ## Setup
 
