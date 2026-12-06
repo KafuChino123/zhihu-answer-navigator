@@ -23,6 +23,12 @@ import {
 } from "./settings.js";
 
 const TOP = { scrollTop: 0, open: [] };
+/** Browsers known to title the side panel with the extension's icon and name. */
+const TITLED_PANEL_BRANDS = new Set(["Google Chrome", "Microsoft Edge"]);
+
+document.querySelector(".brand").hidden = navigator.userAgentData.brands.some(
+	({ brand }) => TITLED_PANEL_BRANDS.has(brand),
+);
 
 const questionEl = document.getElementById("question");
 const analyzeButton = document.getElementById("analyze");
