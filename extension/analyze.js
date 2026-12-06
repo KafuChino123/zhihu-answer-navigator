@@ -51,6 +51,10 @@ export async function analyze({ questionId, title }) {
 	running.add(questionId);
 	try {
 		await ready;
+		// With a result already shown, the reader asked to analyze again.
+		const { [ANALYSIS + questionId]: previous } = await store.get(
+			ANALYSIS + questionId,
+		);
 		await store.set({ [PENDING + questionId]: { title } });
 		await store.remove(ERROR + questionId);
 		try {
@@ -64,7 +68,7 @@ export async function analyze({ questionId, title }) {
 						}),
 						{ questionId, questionTitle: title },
 					)
-				: await requestHosted(questionId, title);
+				: await requestHosted(questionId, title, Boolean(previous));
 			await store.set({
 				[ANALYSIS + questionId]: {
 					questionId,
@@ -270,8 +274,13 @@ async function* streamHosted(request) {
 	}
 }
 
-async function requestHosted(questionId, questionTitle) {
-	const body = await postHosted("/api/analyze", { questionId, questionTitle });
+/** fresh asks the backend for a new analysis instead of the one it cached. */
+async function requestHosted(questionId, questionTitle, fresh) {
+	const body = await postHosted("/api/analyze", {
+		questionId,
+		questionTitle,
+		fresh,
+	});
 	// A backend started before the extension was updated returns an older shape.
 	if (!Array.isArray(body?.judgment) || !body.analyzedAt) {
 		throw new Error("分析服务版本过旧，请重启后端（npm start）后重试。");

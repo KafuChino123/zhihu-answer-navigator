@@ -175,6 +175,27 @@ test("analyzes each question once while its result is cached", async () => {
 	assert.equal(calls.messages.length, 2);
 });
 
+test("analyzes a cached question again on request, reusing its answers", async () => {
+	const { app, calls } = appWith(validAnalysis);
+	await post(app, { questionId: "123" });
+	const fresh = await post(app, { questionId: "123", fresh: true });
+	assert.equal(fresh.status, 200);
+	assert.equal(calls.messages.length, 2);
+	assert.deepEqual(calls.pages, [["123", 0]]);
+	// Later readers get the new analysis.
+	await post(app, { questionId: "123" });
+	assert.equal(calls.messages.length, 2);
+});
+
+test("shares an analysis in progress with a fresh request", async () => {
+	const { app, calls } = appWith(validAnalysis);
+	await Promise.all([
+		post(app, { questionId: "123" }),
+		post(app, { questionId: "123", fresh: true }),
+	]);
+	assert.equal(calls.messages.length, 1);
+});
+
 test("does not cache a failed analysis", async () => {
 	let attempts = 0;
 	const { app } = appWith(async () => {
