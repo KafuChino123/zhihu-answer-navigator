@@ -113,6 +113,7 @@ export async function followUp({
 	answerId,
 	quote,
 	author,
+	webSearch,
 }) {
 	const key = followUpKey({ questionId, analyzedAt });
 	if (running.has(key)) return;
@@ -134,7 +135,7 @@ export async function followUp({
 
 		const turns = chat?.turns ?? [];
 		// Authors only label the quotes for the reader; the model never sees them.
-		const asked = { question, answerId, author, quote };
+		const asked = { question, answerId, author, quote, webSearch };
 		const save = (text, web) =>
 			store.set({ [key]: { turns, pending: { ...asked, text, web } } });
 		await save("");
@@ -150,7 +151,7 @@ export async function followUp({
 				: streamHosted(request);
 			let text = "";
 			let truncated = false;
-			/** @type {{ queries: string[], text: string, pages?: object[], truncated?: boolean, error?: string } | undefined} */
+			/** The searches run, then the cited supplement or why there is none. */
 			let web;
 			let savedAt = 0;
 			for await (const event of events) {
@@ -159,19 +160,15 @@ export async function followUp({
 						text += event.text;
 						break;
 					case "search":
-						web ??= { queries: [], text: "" };
+						web ??= { queries: [] };
 						web.queries.push(...event.queries);
 						break;
-					case "web":
-						web.text += event.text;
-						break;
 					case "web_done":
-						web.pages = event.pages;
+						web.text = event.text;
+						web.citations = event.citations;
 						web.truncated = event.truncated;
 						break;
 					case "web_failed":
-						// A supplement without pages behind it is not shown.
-						web.text = "";
 						web.error = event.message;
 						break;
 					case "done":
@@ -184,8 +181,8 @@ export async function followUp({
 				}
 			}
 			text = text.trim();
-			if (web) web.text = web.text.trim();
-			if (!text && !web?.text) {
+			// The supplement keeps its spacing: citation offsets count from its start.
+			if (!text && !web?.text?.trim()) {
 				throw new Error(web?.error ?? "模型没有返回回复，请重试。");
 			}
 			await store.set({

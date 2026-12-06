@@ -77,6 +77,11 @@ export async function completeJson(options, messages, signal) {
 }
 
 const PageSchema = z.object({ url: z.string(), title: z.string().nullish() });
+/** Offsets count Unicode code points in the whole reply; end is exclusive. */
+const CitationSchema = PageSchema.extend({
+	start_index: z.number().int().nonnegative(),
+	end_index: z.number().int().nonnegative(),
+});
 
 const ChunkSchema = z.object({
 	choices: z.array(
@@ -84,7 +89,7 @@ const ChunkSchema = z.object({
 			delta: z.object({
 				content: z.string().nullish(),
 				annotations: z
-					.array(z.object({ url_citation: PageSchema.optional() }))
+					.array(z.object({ url_citation: CitationSchema.optional() }))
 					.nullish(),
 				server_tool_calls: z
 					.array(
@@ -119,21 +124,19 @@ const ChunkSchema = z.object({
 	),
 });
 
-/** Pages listed under a web-searched reply; the rest of what was read stays out. */
-const MAX_PAGES = 5;
-
 /**
- * @typedef {{ url: string, title: string, site?: string }} Page
+ * A web page backing the reply's text from `start` to `end`, in UTF-16 offsets.
+ * @typedef {{ start: number, end: number, url: string, title: string, site?: string }} Citation
  * @typedef {{ type: "delta", text: string }
  *   | { type: "search", queries: string[] }
- *   | { type: "done", truncated: boolean, pages: Page[] }} StreamEvent
+ *   | { type: "done", truncated: boolean, citations: Citation[] }} StreamEvent
  */
 
 /**
  * A plain-text reply as it is written: text deltas, then whether the reply hit
  * `maxTokens` and was cut short. With `webSearch`, DeepSeek may search the web
- * first: each search is reported with its queries, and `done` lists the pages
- * the reply cites (or, if it cites none, the first pages it read).
+ * first: each search is reported with its queries, and `done` lists the
+ * citations DeepSeek returned. Pages it read but didn't cite are not listed.
  * @param {ModelOptions} options
  * @param {Messages} messages
  * @param {{ maxTokens: number, signal?: AbortSignal, webSearch?: boolean }} request
@@ -155,6 +158,7 @@ export async function* streamText(
 		signal,
 	);
 	let finishReason;
+	let text = "";
 	const cited = [];
 	const read = [];
 	try {
@@ -185,7 +189,10 @@ export async function* streamText(
 				for (const { calls } of delta.server_tool_calls ?? []) {
 					for (const { sources } of calls) read.push(...(sources ?? []));
 				}
-				if (delta.content) yield { type: "delta", text: delta.content };
+				if (delta.content) {
+					text += delta.content;
+					yield { type: "delta", text: delta.content };
+				}
 				finishReason = finish_reason ?? finishReason;
 			}
 		}
@@ -210,29 +217,48 @@ export async function* streamText(
 	yield {
 		type: "done",
 		truncated: finishReason === "length",
-		pages: listPages(cited, read),
+		citations: toCitations(text, cited, read),
 	};
 }
 
-/** Cited pages first, titled and named the way the search found them. */
-function listPages(cited, read) {
+/**
+ * DeepSeek's citations as UTF-16 ranges of `text`, titled and named the way
+ * the search found the page. Citations outside the text or of non-web URLs are
+ * dropped.
+ */
+function toCitations(text, cited, read) {
 	const found = new Map(read.map((page) => [page.url, page]));
-	const pages = new Map();
-	for (const { url, title } of cited.length ? cited : read) {
-		if (pages.has(url) || !/^https?:\/\//.test(url)) continue;
+	// offsets[n] is where the nth code point starts; the last entry is the end.
+	const offsets = [0];
+	for (const char of text) offsets.push(offsets.at(-1) + char.length);
+	const citations = new Map();
+	for (const { url, title, start_index, end_index } of cited) {
+		const key = `${start_index}:${end_index}:${url}`;
+		if (
+			citations.has(key) ||
+			!/^https?:\/\//.test(url) ||
+			start_index >= end_index ||
+			end_index >= offsets.length
+		) {
+			continue;
+		}
 		const page = found.get(url);
 		const site = page?.site_name || undefined;
-		pages.set(url, {
+		citations.set(key, {
+			start: offsets[start_index],
+			end: offsets[end_index],
 			url,
-			// Some sources are titled with the page's raw markup.
+			// Some sources are titled with the page's raw markup; an unknown title is the URL.
 			title:
-				[page?.title, title].find((name) => name && !name.includes("<")) ??
+				[page?.title, title].find(
+					(name) => name && name !== url && !name.includes("<"),
+				) ??
 				site ??
 				new URL(url).hostname,
 			...(site && { site }),
 		});
 	}
-	return [...pages.values()].slice(0, MAX_PAGES);
+	return [...citations.values()];
 }
 
 /** @param {ModelOptions} options */

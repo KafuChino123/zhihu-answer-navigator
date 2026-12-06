@@ -63,14 +63,14 @@ let starting;
 /** Set when the active tab moves on, until the panel shows the new page or closes. */
 let switching = false;
 const followUp = createFollowUpPanel(
-	(entry, question, selection) =>
+	(entry, question, asked) =>
 		chrome.runtime.sendMessage({
 			type: "follow-up",
 			request: {
 				questionId: entry.questionId,
 				analyzedAt: entry.analyzedAt,
 				question,
-				...selection,
+				...asked,
 			},
 		}),
 	// A tab opened before the extension loaded has no content script to ask.
@@ -406,8 +406,9 @@ document.addEventListener("scroll", () => {
 resultEl.addEventListener("toggle", saveView, true);
 resultEl.addEventListener("click", (event) => {
 	const link = event.target.closest("a[href]");
-	// Modified and middle clicks keep the browser's own new-tab behavior.
-	if (!link || event.button !== 0) return;
+	// Zhihu links replace the reader's Zhihu page; other pages, such as web
+	// search sources, and modified or middle clicks open a new tab as usual.
+	if (!link || event.button !== 0 || link.hostname !== "www.zhihu.com") return;
 	if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 	event.preventDefault();
 	openAnswer(link.href);

@@ -364,9 +364,15 @@ details summary {
 	font-weight: normal;
 }
 
+.web-cites a {
+	color: var(--blue);
+	text-decoration: none;
+}
+
 .chat-web-pages {
 	margin: 0;
-	padding-left: 1.4em;
+	padding: 0;
+	list-style: none;
 	font-size: calc(12rem / 14);
 	line-height: 1.6;
 }
@@ -378,6 +384,10 @@ details summary {
 .chat-web-pages span {
 	margin-left: 6px;
 	color: var(--muted);
+}
+
+.chat-web-pages .web-ref {
+	margin: 0 6px 0 0;
 }
 
 .chat-caret {
