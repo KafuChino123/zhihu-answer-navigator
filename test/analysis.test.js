@@ -68,17 +68,15 @@ test("rejects a judgment that cites nothing or invents sources", () => {
 	}
 });
 
-test("rejects groups with invented or mismatched answer IDs", () => {
+test("rejects groups with invented answer IDs or unsupported points", () => {
 	const cases = {
 		"invented member": [group({ answerIds: ["1", "999"] })],
-		"point cites outside its group": [
-			group({ points: [{ text: "理由", sourceAnswerIds: ["3"] }] }),
+		"point cites invented ID": [
+			group({ points: [{ text: "理由", sourceAnswerIds: ["999"] }] }),
 		],
 		"point without sources": [
 			group({ points: [{ text: "理由", sourceAnswerIds: [] }] }),
 		],
-		"duplicate member": [group({ answerIds: ["1", "1"] })],
-		"empty group": [group({ answerIds: [] })],
 		"blank title": [group({ title: " " })],
 		"group without points": [group({ points: [] })],
 		"no groups": [],
@@ -106,6 +104,19 @@ test("selects only the excerpts that fit the input budget", () => {
 test("parses the model's JSON reply", () => {
 	const reply = analysis({ type: "recommendations" });
 	assert.deepEqual(parseAnalysis(JSON.stringify(reply)), reply);
+});
+
+test("counts every answer a group's points cite as a member", () => {
+	const reply = analysis({
+		groups: [
+			group({
+				answerIds: ["2", "2"],
+				points: [{ text: "理由", sourceAnswerIds: ["1", "2"] }],
+			}),
+		],
+	});
+	const [parsed] = parseAnalysis(JSON.stringify(reply)).groups;
+	assert.deepEqual(parsed.answerIds, ["2", "1"]);
 });
 
 test("rejects blank, non-JSON, or misshaped replies", () => {

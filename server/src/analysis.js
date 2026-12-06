@@ -33,11 +33,23 @@ const AnalysisSchema = z.object({
 	certainty: z.enum(CERTAINTIES),
 	judgment: z.array(CitedText),
 	groups: z.array(
-		z.object({
-			title: z.string(),
-			points: z.array(CitedText),
-			answerIds: z.array(z.string()),
-		}),
+		z
+			.object({
+				title: z.string(),
+				points: z.array(CitedText),
+				answerIds: z.array(z.string()),
+			})
+			// A group's members are the answers it lists plus every answer its
+			// points cite, so the model need not keep the two lists in step.
+			.transform((group) => ({
+				...group,
+				answerIds: [
+					...new Set([
+						...group.answerIds,
+						...group.points.flatMap((point) => point.sourceAnswerIds),
+					]),
+				],
+			})),
 	),
 	// Display text only, so a reply without it still renders.
 	unassignedReason: z.string().default(""),
@@ -80,17 +92,18 @@ export const SYSTEM_PROMPT = `你帮助知乎读者快速得到一道问题的�
 
 第三步，分组 groups：
 - 只根据摘要内容归纳，不补充摘要里没有的信息。
-- 每组给出简短标题、1 到 ${MAX_POINTS} 句说明（points），以及属于该组的回答 ID。每句注明支持它的回答 ID，这些 ID 必须属于本组。
+- 每组给出简短标题、1 到 ${MAX_POINTS} 句说明（points），以及属于该组的全部回答 ID（answerIds）。每句注明支持它的回答 ID，这些 ID 必须属于本组。
+- answerIds 要列出所有属于本组的回答，不限于 points 里引用的那几条；points 只需引用最有代表性的回答。
 - points 依次连起来是一段通顺的短文：先讲核心主张，再讲理由、例子或条件，后一句可以用「因为」「但」「所以」「比如」等承接前一句。不要写成彼此孤立的条目。
 - 同样直接陈述内容（「房贷会限制换城市的自由」），不要写「这类回答认为」「有用户提到」之类的转述。
 - 保留有摘要支持的少数情况，哪怕只有一条回答。
 - 一条回答涉及多个方面时，可以出现在多个组中。
-- 含糊、反讽难以判断或与问题无关的摘要不要归入任何组。
-- unassignedReason：有回答没有归入任何组时，用一句话说明这些回答为什么没有归入，如与问题无关、只有调侃或反讽、摘要太短看不出内容；所有回答都已归入时写空字符串。
+- 尽量让每条回答都有归属：只要回答与问题相关，并表达了某种立场、理由、经历、做法或推荐，就归入最贴近的组，哪怕它很短、语气偏情绪化，或只是一段个人经历。只有与问题无关、纯调侃看不出意思、或摘要被截断到看不出内容的回答，才不归入任何组。
+- unassignedReason：有回答没有归入任何组时，用一句话说明这些回答为什么没有归入，只描述它们是什么样的回答，不写条数；所有回答都已归入时写空字符串。
 - 最多 ${MAX_GROUPS} 组，按回答数从多到少排列。
 
 只输出一个 JSON 对象，不要输出其他文字。title 不超过 16 个汉字，每条 text 是一句话。回答 ID 只写在 sourceAnswerIds 和 answerIds 里，不要写进 title 或 text。格式示例：
-{"type":"stances","certainty":"leaning","judgment":[{"text":"更倾向于优先考虑长期成本。","sourceAnswerIds":[]},{"text":"后续维护的开销往往超过购买价格，而眼前体验带来的满足很快会消退。","sourceAnswerIds":["456","789"]},{"text":"所以除非只是短期使用，先算清几年内的总开销更稳妥。","sourceAnswerIds":[]},{"text":"不过，如果预算宽裕、更看重每天的使用感受，优先体验也说得通。","sourceAnswerIds":["101"]}],"groups":[{"title":"优先考虑长期成本","points":[{"text":"后续维护成本往往高于购买价格。","sourceAnswerIds":["456"]},{"text":"所以与其比较标价，不如先估算几年内的总开销。","sourceAnswerIds":["789"]}],"answerIds":["456","789"]}],"unassignedReason":"有一条回答只谈个人偏好，没有展开理由，难以归入上面的分组。"}
+{"type":"stances","certainty":"leaning","judgment":[{"text":"更倾向于优先考虑长期成本。","sourceAnswerIds":[]},{"text":"后续维护的开销往往超过购买价格，而眼前体验带来的满足很快会消退。","sourceAnswerIds":["456","789"]},{"text":"所以除非只是短期使用，先算清几年内的总开销更稳妥。","sourceAnswerIds":[]},{"text":"不过，如果预算宽裕、更看重每天的使用感受，优先体验也说得通。","sourceAnswerIds":["101"]}],"groups":[{"title":"优先考虑长期成本","points":[{"text":"后续维护成本往往高于购买价格。","sourceAnswerIds":["456"]},{"text":"所以与其比较标价，不如先估算几年内的总开销。","sourceAnswerIds":["789"]}],"answerIds":["456","789","202"]}],"unassignedReason":"这些回答只谈个人偏好，没有展开理由，难以归入上面的分组。"}
 
 用简体中文写 title 和 text。汉字与英文、数字之间加空格，引用使用「」。`;
 
@@ -144,24 +157,24 @@ export function buildUserMessage({ questionTitle, questionUrl, evidence }) {
 
 /**
  * Check that the model only cites sampled answers, that the judgment rests on
- * at least one of them, and that every point is backed by members of its own
- * group. Judgment sentences without sources are the model's own reasoning.
+ * at least one of them, and that every group point cites an answer.
+ * Judgment sentences without sources are the model's own reasoning.
  * @param {Analysis} analysis
  * @param {Set<string>} sampleIds
  */
 export function validateAnalysis({ judgment, groups }, sampleIds) {
-	const checkCitations = (label, cited, allowed, sourceRequired) => {
+	const checkCitations = (label, cited, sourceRequired) => {
 		if (!cited.text.trim()) throw invalid(`${label}有空白句子。`);
 		if (sourceRequired && cited.sourceAnswerIds.length === 0)
 			throw invalid(`${label}有句子未注明来源。`);
 		for (const id of cited.sourceAnswerIds) {
-			if (!allowed.has(id)) throw invalid(`${label}引用了范围外的回答 ${id}。`);
+			if (!sampleIds.has(id))
+				throw invalid(`${label}引用了范围外的回答 ${id}。`);
 		}
 	};
 
 	if (judgment.length === 0) throw invalid("缺少综合判断。");
-	for (const sentence of judgment)
-		checkCitations("综合判断", sentence, sampleIds, false);
+	for (const sentence of judgment) checkCitations("综合判断", sentence, false);
 	if (judgment.every((sentence) => sentence.sourceAnswerIds.length === 0))
 		throw invalid("综合判断没有引用任何回答。");
 
@@ -170,16 +183,11 @@ export function validateAnalysis({ judgment, groups }, sampleIds) {
 	for (const [index, group] of groups.entries()) {
 		const label = `第 ${index + 1} 组`;
 		if (!group.title.trim()) throw invalid(`${label}缺少标题。`);
-		if (group.answerIds.length === 0) throw invalid(`${label}没有回答。`);
-		const members = new Set(group.answerIds);
-		if (members.size !== group.answerIds.length)
-			throw invalid(`${label}包含重复的回答 ID。`);
-		for (const id of members) {
+		for (const id of group.answerIds) {
 			if (!sampleIds.has(id))
 				throw invalid(`${label}引用了不存在的回答 ${id}。`);
 		}
 		if (group.points.length === 0) throw invalid(`${label}没有要点。`);
-		for (const point of group.points)
-			checkCitations(label, point, members, true);
+		for (const point of group.points) checkCitations(label, point, true);
 	}
 }
