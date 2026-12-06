@@ -1,120 +1,77 @@
 import { MAX_FOLLOW_UP_LENGTH, MAX_QUOTE_LENGTH } from "./core/follow-up.js";
 import { scrollWithRebound } from "./panel-scroll.js";
 import { el, renderCitations } from "./render.js";
+import { parseReply } from "./reply-text.js";
 import { followUpKey } from "./session.js";
 
+/** Gap kept above a new question when the panel scrolls to it, clear of the settings button. */
+const SCROLL_MARGIN = 48;
+
+const SEND_ICON = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>`;
+
+/**
+ * The follow-up conversation under the summary, and the composer docked at the
+ * bottom of the panel.
+ * @param {(entry: object, question: string, selection?: { quote: string, answerId?: string }) => Promise<string | null>} send
+ *   Resolves to an error message, or null once the turn is under way.
+ */
 export function createFollowUpPanel(send) {
-	const thread = el("ol", {
-		className: "follow-up-thread",
-		ariaLive: "polite",
-	});
+	const thread = el("ol", { className: "chat-thread" });
 	const transcript = el(
 		"section",
-		{ className: "follow-up-transcript", hidden: true },
-		el("h2", {}, "对话"),
+		{ className: "chat", hidden: true, ariaLabel: "追问" },
+		el("h2", { className: "section-title" }, "追问"),
 		thread,
 	);
-	const status = el("p", {
-		className: "status follow-up-status",
-		role: "status",
-		hidden: true,
-	});
+
 	const input = el("textarea", {
-		ariaLabel: "追问当前分析",
-		placeholder: "问点什么……",
+		ariaLabel: "追问这道题",
+		placeholder: "就这道题继续问……",
 		maxLength: MAX_FOLLOW_UP_LENGTH,
 		rows: 1,
-		required: true,
 	});
-	const submit = el(
-		"button",
-		{
-			type: "submit",
-			className: "follow-up-send",
-			ariaLabel: "发送",
-			title: "发送",
-		},
-		"↑",
-	);
-	const focus = el("button", {
+	const submit = el("button", {
+		type: "submit",
+		className: "chat-send",
+		ariaLabel: "发送",
+		title: "发送（Enter）",
+		innerHTML: SEND_ICON,
+	});
+	/** Grey offer to quote the answer open in the tab; blue once a quote is attached. */
+	const quoteChip = el("button", {
 		type: "button",
-		className: "follow-up-focus",
-		hidden: true,
-		onclick: () => setQuote(),
+		className: "chat-chip",
+		onclick: () => {
+			if (selected) setQuote();
+			else selectQuote(undefined, currentAnswer.id);
+		},
 	});
-	const quoteCurrent = el(
-		"button",
-		{
-			type: "button",
-			className: "follow-up-quote-current",
-			hidden: true,
-			onclick: () => selectQuote(currentAnswer.excerpt, currentAnswer.id),
-		},
-		"引用当前回答",
-	);
-	const launch = el(
-		"button",
-		{ type: "button", className: "follow-up-launch", onclick: openComposer },
-		"追问",
-	);
-	const collapse = el(
-		"button",
-		{
-			type: "button",
-			className: "follow-up-collapse",
-			ariaLabel: "收起追问",
-			title: "收起追问",
-			onclick: () => {
-				setExpanded(false);
-				launch.focus({ preventScroll: true });
-			},
-		},
-		"×",
-	);
+	const chips = el("div", { className: "chat-chips" }, quoteChip);
+	const status = el("p", {
+		className: "chat-error",
+		role: "alert",
+		hidden: true,
+	});
 	const form = el(
 		"form",
-		{ className: "follow-up-composer", hidden: true },
-		el(
-			"div",
-			{ className: "follow-up-toolbar" },
-			quoteCurrent,
-			focus,
-			collapse,
-		),
-		el("div", { className: "follow-up-field" }, input, submit),
+		{ className: "chat-composer" },
+		chips,
+		el("div", { className: "chat-field" }, input, submit),
 		status,
 	);
-	const dock = el(
-		"div",
-		{ className: "follow-up-dock", hidden: true },
-		launch,
-		form,
-	);
-	const dockSize = new ResizeObserver(() => {
-		const clearance = dock.hidden ? 0 : dock.offsetHeight + 28;
+	const dock = el("div", { className: "chat-dock", hidden: true }, form);
+	new ResizeObserver(() => {
 		document.documentElement.style.setProperty(
 			"--follow-up-clearance",
-			`${clearance}px`,
+			`${dock.hidden ? 0 : dock.offsetHeight}px`,
 		);
-	});
-	dockSize.observe(dock);
+	}).observe(dock);
 
-	let entry;
-	let key;
-	let displayedChat;
-	let selected;
-	let currentAnswer;
-	let answers = [];
-	let sendingKey;
-	let followScroll;
-	let cancelScroll;
-	let analysisPending = false;
-	let textSelection;
 	const selectionAction = el(
 		"button",
 		{
 			type: "button",
-			className: "follow-up-selection",
+			className: "chat-selection",
 			hidden: true,
 			onpointerdown: (event) => event.preventDefault(),
 			onclick: () => {
@@ -126,30 +83,58 @@ export function createFollowUpPanel(send) {
 		"追问选中内容",
 	);
 
-	function setExpanded(expanded) {
-		launch.hidden = expanded;
-		form.hidden = !expanded;
-		dock.classList.toggle("is-open", expanded);
+	let entry;
+	let key;
+	let answers = [];
+	let currentAnswer;
+	let selected;
+	let textSelection;
+	let analysisPending = false;
+	let sendingKey;
+	/** Turns drawn in the thread. Turns only append, so a streaming update redraws just the reply. */
+	let drawnCount;
+	let shownChat;
+	let pendingView;
+	/** Set when this panel sends a question; the panel scrolls to it once it shows. */
+	let scrollToNew;
+	let cancelScroll;
+
+	/** The answer's number as the summary lists it. */
+	function answerLabel(answerId) {
+		return `#${answers.findIndex(({ id }) => id === answerId) + 1}`;
 	}
 
-	function openComposer() {
-		setExpanded(true);
-		input.focus({ preventScroll: true });
+	/** What a quote refers to: a whole answer, a passage of one, or other text. */
+	function quoteLabel({ quote, answerId }) {
+		if (!quote) return `引用回答：${answerLabel(answerId)}`;
+		return answerId ? `引用片段：${answerLabel(answerId)}` : "引用选中内容";
 	}
 
+	/**
+	 * Attach a quote to the next question: an answer by itself, or a passage
+	 * (from that answer, if known). Called with nothing, it detaches the quote.
+	 */
 	function setQuote(quote, answerId) {
-		selected = quote
-			? { quote: quote.slice(0, MAX_QUOTE_LENGTH), answerId }
-			: undefined;
-		focus.hidden = !selected;
-		quoteCurrent.hidden = !currentAnswer || Boolean(selected);
-		focus.textContent = selected ? `「${selected.quote}」 ×` : "";
-		focus.title = selected ? `移除引用：${selected.quote}` : "";
+		selected =
+			quote || answerId
+				? { quote: quote?.slice(0, MAX_QUOTE_LENGTH), answerId }
+				: undefined;
+		updateChips();
+	}
+
+	function updateChips() {
+		chips.hidden = !selected && !currentAnswer;
+		quoteChip.classList.toggle("is-active", Boolean(selected));
+		quoteChip.textContent = selected ? quoteLabel(selected) : "引用当前回答";
+		quoteChip.title = selected
+			? `${selected.quote ? `「${selected.quote}」\n` : ""}点击取消引用`
+			: "把当前打开的回答带进追问";
+		quoteChip.ariaPressed = String(Boolean(selected));
 	}
 
 	function selectQuote(quote, answerId) {
 		setQuote(quote, answerId);
-		openComposer();
+		input.focus({ preventScroll: true });
 	}
 
 	function updateSelection() {
@@ -163,7 +148,7 @@ export function createFollowUpPanel(send) {
 		const element =
 			node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
 		const paragraph = element?.closest(
-			"#result :is(.excerpt, .points, .judgment, .follow-up-assistant p)",
+			"#result :is(.excerpt, .points, .judgment, .chat-reply p)",
 		);
 		if (!paragraph?.contains(range.endContainer)) return;
 		const origin = paragraph
@@ -181,145 +166,168 @@ export function createFollowUpPanel(send) {
 	document.addEventListener("selectionchange", updateSelection);
 	document.addEventListener("scroll", updateSelection, { passive: true });
 
-	function stopFollowing() {
-		followScroll = undefined;
-		cancelScroll?.();
-	}
-	document.addEventListener("wheel", stopFollowing, { passive: true });
-	document.addEventListener("touchmove", stopFollowing, { passive: true });
-	document.addEventListener("pointerdown", stopFollowing);
+	// The reader takes over scrolling with any gesture of their own.
+	const stopScrolling = () => cancelScroll?.();
+	document.addEventListener("wheel", stopScrolling, { passive: true });
+	document.addEventListener("touchmove", stopScrolling, { passive: true });
+	document.addEventListener("pointerdown", stopScrolling);
 	document.addEventListener("keydown", (event) => {
 		if (event.target.closest?.("input, textarea, [contenteditable]")) return;
-		if (
-			[
-				"ArrowUp",
-				"ArrowDown",
-				"PageUp",
-				"PageDown",
-				"Home",
-				"End",
-				" ",
-			].includes(event.key)
-		) {
-			stopFollowing();
-		}
+		const keys = ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"];
+		if (keys.includes(event.key) || event.key === " ") stopScrolling();
 	});
 
-	function setStatus(message, failed = false) {
+	function setError(message) {
 		status.textContent = message ?? "";
 		status.hidden = !message;
-		status.classList.toggle("error", failed);
 	}
 
 	function setDisabled() {
 		const waiting =
 			analysisPending ||
-			Boolean(displayedChat?.pending) ||
+			Boolean(shownChat?.pending) ||
 			(key !== undefined && sendingKey === key);
-		input.disabled = waiting;
 		submit.disabled = waiting || !input.value.trim();
+		submit.classList.toggle("is-busy", waiting);
+		input.placeholder = waiting ? "正在回复……" : "就这道题继续问……";
 	}
 
-	function turnView({ question, quote, reply }) {
-		const turn = el(
-			"li",
-			{ className: "follow-up-turn" },
-			el(
-				"div",
-				{ className: "follow-up-message follow-up-user" },
-				...(quote
-					? [el("blockquote", { className: "follow-up-quote" }, quote)]
-					: []),
-				el("p", {}, question),
-			),
+	function userBubble(turn) {
+		const { question, quote, answerId } = turn;
+		return el(
+			"div",
+			{ className: "chat-question" },
+			...(quote || answerId
+				? [el("span", { className: "chat-quote-label" }, quoteLabel(turn))]
+				: []),
+			...(quote ? [el("blockquote", {}, quote)] : []),
+			el("p", {}, question),
 		);
-		if (reply) {
-			turn.append(
+	}
+
+	function fillReply(body, text, { streaming = false, truncated = false }) {
+		if (!text.trim()) {
+			body.replaceChildren(
 				el(
-					"div",
-					{ className: "follow-up-message follow-up-assistant" },
-					el(
-						"p",
-						{},
-						reply.text,
-						renderCitations(reply.sourceAnswerIds, answers),
-					),
+					"span",
+					{ className: "chat-typing", ariaLabel: "正在回复" },
+					el("i"),
+					el("i"),
+					el("i"),
 				),
 			);
+			return;
 		}
-		return turn;
+		const paragraphs = parseReply(text, answers.length).map((parts) =>
+			el(
+				"p",
+				{},
+				...parts.map((part) =>
+					typeof part === "string"
+						? part
+						: renderCitations(
+								part.map((n) => answers[n - 1].id),
+								answers,
+							),
+				),
+			),
+		);
+		if (streaming)
+			paragraphs.at(-1).append(el("span", { className: "chat-caret" }));
+		if (truncated) {
+			paragraphs.push(
+				el("p", { className: "chat-note" }, "回复较长，已在这里截断。"),
+			);
+		}
+		body.replaceChildren(...paragraphs);
 	}
 
+	function turnView(turn, streaming) {
+		const reply = el("div", { className: "chat-reply" });
+		fillReply(reply, turn.reply?.text ?? turn.text ?? "", {
+			streaming,
+			truncated: turn.reply?.truncated,
+		});
+		const view = el("li", { className: "chat-turn" }, userBubble(turn), reply);
+		view.reply = reply;
+		return view;
+	}
+
+	/** Spring the new question up to the top of the panel; the reply streams in below it. */
+	function scrollTo(view, firstTurn) {
+		cancelScroll?.();
+		cancelScroll = scrollWithRebound(
+			() =>
+				window.scrollY +
+				(firstTurn ? transcript : view).getBoundingClientRect().top -
+				SCROLL_MARGIN,
+		);
+	}
+
+	function drawThread(chat) {
+		const turns = chat?.turns ?? [];
+		if (turns.length !== drawnCount) {
+			drawnCount = turns.length;
+			pendingView = undefined;
+			thread.replaceChildren(...turns.map((turn) => turnView(turn, false)));
+		}
+		if (chat?.pending) {
+			if (pendingView) {
+				fillReply(pendingView.reply, chat.pending.text, { streaming: true });
+			} else {
+				pendingView = turnView(chat.pending, true);
+				thread.append(pendingView);
+				if (scrollToNew === key) {
+					scrollToNew = undefined;
+					scrollTo(pendingView, turns.length === 0);
+				}
+			}
+		} else if (pendingView) {
+			pendingView.remove();
+			pendingView = undefined;
+		}
+		transcript.hidden = turns.length === 0 && !chat?.pending;
+	}
+
+	/**
+	 * @param {object | undefined} nextEntry The analysis shown in the panel.
+	 * @param {object | undefined} chat Its conversation from session storage.
+	 * @param {boolean} busy Whether the analysis is being redone.
+	 * @param {object | undefined} answer The answer open in the tab, if any.
+	 */
 	function render(nextEntry, chat, busy = false, answer) {
 		const nextKey =
 			nextEntry?.result.provenance === "live"
 				? followUpKey(nextEntry)
 				: undefined;
-		const changed = nextKey !== key;
 		entry = nextEntry;
-		key = nextKey;
-		currentAnswer = answer;
-		dock.hidden = !key;
-		quoteCurrent.hidden = !currentAnswer || Boolean(selected);
-		analysisPending = busy;
 		answers = nextEntry?.result.answers ?? [];
-		if (changed) {
-			stopFollowing();
+		currentAnswer = answer;
+		analysisPending = busy;
+		dock.hidden = !nextKey;
+		if (nextKey !== key) {
+			key = nextKey;
+			cancelScroll?.();
+			drawnCount = undefined;
 			input.value = "";
 			setQuote();
 			selectionAction.hidden = true;
-			setExpanded(Boolean(chat?.turns.length || chat?.pending || chat?.failed));
 		}
-		if (changed || displayedChat !== chat) {
-			// Follow a new reply only if the reader is still at the conversation.
-			const previousBottom =
-				thread.lastElementChild?.getBoundingClientRect().bottom;
-			const turnCompleted =
-				(chat?.turns.length ?? 0) > (displayedChat?.turns.length ?? 0);
-			const startingTurn =
-				!displayedChat?.pending && (chat?.pending || turnCompleted);
-			const readingLatest =
-				turnCompleted &&
-				displayedChat?.pending &&
-				previousBottom > 0 &&
-				previousBottom <= window.innerHeight + 48;
-			displayedChat = chat;
-			const turns = chat?.turns ?? [];
-			transcript.hidden = !turns.length && !chat?.pending;
-			thread.replaceChildren(
-				...turns.map(turnView),
-				...(chat?.pending ? [turnView(chat.pending)] : []),
-			);
-			if (
-				!changed &&
-				followScroll?.key === key &&
-				(startingTurn || readingLatest)
-			) {
-				const { firstTurn } = followScroll;
-				cancelScroll?.();
-				cancelScroll = scrollWithRebound(() => {
-					if (firstTurn)
-						return window.scrollY + transcript.getBoundingClientRect().top - 12;
-					const bottom = thread.lastElementChild.getBoundingClientRect().bottom;
-					return (
-						window.scrollY +
-						Math.max(0, bottom - dock.getBoundingClientRect().top + 12)
-					);
-				});
-			}
-			setStatus(
-				chat?.failed?.message ?? (chat?.pending ? "正在回复……" : ""),
-				Boolean(chat?.failed),
-			);
-			if (chat?.failed) {
-				input.value = chat.failed.question;
-				setQuote(chat.failed.quote, chat.failed.answerId);
-			}
+		shownChat = chat;
+		drawThread(chat);
+		updateChips();
+		setError(chat?.failed?.message);
+		if (chat?.failed && !input.value) {
+			input.value = chat.failed.question;
+			setQuote(chat.failed.quote, chat.failed.answerId);
 		}
 		setDisabled();
 	}
 
-	input.addEventListener("input", setDisabled);
+	input.addEventListener("input", () => {
+		setError();
+		setDisabled();
+	});
 	input.addEventListener("keydown", (event) => {
 		if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
 			event.preventDefault();
@@ -333,9 +341,10 @@ export function createFollowUpPanel(send) {
 		const targetKey = key;
 		const context = selected;
 		sendingKey = targetKey;
-		followScroll = { key: targetKey, firstTurn: !displayedChat?.turns.length };
+		scrollToNew = targetKey;
 		input.value = "";
 		setQuote();
+		setError();
 		setDisabled();
 		let error;
 		try {
@@ -346,9 +355,10 @@ export function createFollowUpPanel(send) {
 			if (sendingKey === targetKey) sendingKey = undefined;
 		}
 		if (error && key === targetKey) {
+			scrollToNew = undefined;
 			input.value = question;
 			setQuote(context?.quote, context?.answerId);
-			setStatus(error, true);
+			setError(error);
 		}
 		setDisabled();
 	});

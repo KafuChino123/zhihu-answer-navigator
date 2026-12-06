@@ -61,68 +61,102 @@ const followUpRequest = {
 	answerId: "72",
 	quote: "先租比较灵活",
 	turns: [
-		{
-			question: "先列出不同做法",
-			reply: { text: "其中一条建议先租", sourceAnswerIds: ["72"] },
-		},
+		{ question: "先列出不同做法", reply: { text: "其中一条建议先租[1]" } },
 	],
 };
 
-test("continues the conversation using numbered excerpts and the selected answer", async () => {
-	const expected = {
-		text: "先租的理由是保留灵活性。",
-		sourceAnswerIds: ["72"],
-	};
+/** A DeepSeek SSE body: content deltas, then a finish reason. */
+const streamed = (deltas, finishReason = "stop") => {
+	const chunk = (delta, finish_reason = null) =>
+		`data: ${JSON.stringify({ choices: [{ delta, finish_reason }] })}\n\n`;
+	const events = [
+		...deltas.map((content) => chunk({ content })),
+		chunk({}, finishReason),
+		"data: [DONE]\n\n",
+	];
+	// Split across reads so lines arrive in pieces.
+	const text = events.join("");
+	const pieces = [text.slice(0, 17), text.slice(17, 60), text.slice(60)];
+	return new Response(
+		new ReadableStream({
+			start(controller) {
+				for (const piece of pieces) {
+					controller.enqueue(new TextEncoder().encode(piece));
+				}
+				controller.close();
+			},
+		}),
+	);
+};
+
+const collect = async (events) => {
+	const all = [];
+	for await (const event of events) all.push(event);
+	return all;
+};
+
+test("streams a reply to the follow-up from numbered excerpts and history", async () => {
 	let sent;
 	globalThis.fetch = async (_url, { body }) => {
 		sent = JSON.parse(body);
-		return Response.json(reply("stop", JSON.stringify(expected)));
+		return streamed(["先租", "更灵活[1]"]);
 	};
 
-	assert.deepEqual(
-		await askFollowUp(options, followUpAnalysis, followUpRequest),
-		expected,
+	const events = await collect(
+		askFollowUp(options, followUpAnalysis, followUpRequest),
 	);
+
+	assert.deepEqual(events, [
+		{ type: "delta", text: "先租" },
+		{ type: "delta", text: "更灵活[1]" },
+		{ type: "done", truncated: false },
+	]);
+	assert.equal(sent.stream, true);
 	const [, context, previousQuestion, previousReply, latestQuestion] =
 		sent.messages;
-	assert.match(
-		context.content,
-		/"number":1,"id":"72","excerpt":"先租比较灵活"/,
-	);
+	assert.match(context.content, /"number":1,"excerpt":"先租比较灵活"/);
+	assert.doesNotMatch(context.content, /"72"/);
 	assert.match(previousQuestion.content, /先列出不同做法/);
-	assert.equal(previousReply.role, "assistant");
-	assert.deepEqual(
-		JSON.parse(previousReply.content),
-		followUpRequest.turns[0].reply,
-	);
+	assert.deepEqual(previousReply, {
+		role: "assistant",
+		content: "其中一条建议先租[1]",
+	});
 	assert.deepEqual(JSON.parse(latestQuestion.content), {
 		question: "展开这条回答",
-		answerId: "72",
+		answerNumber: 1,
 		quote: "先租比较灵活",
 	});
 });
 
-test("rejects a selected or cited answer outside the active analysis", async () => {
+test("marks a reply cut off by the token limit as truncated", async () => {
+	globalThis.fetch = async () => streamed(["很长"], "length");
+	const events = await collect(
+		askFollowUp(options, followUpAnalysis, followUpRequest),
+	);
+	assert.deepEqual(events.at(-1), { type: "done", truncated: true });
+});
+
+test("fails a reply the model stopped for another reason", async () => {
+	globalThis.fetch = async () => streamed(["部分"], "content_filter");
+	await assert.rejects(
+		collect(askFollowUp(options, followUpAnalysis, followUpRequest)),
+		{ code: "model_invalid" },
+	);
+});
+
+test("rejects a selected answer outside the analysis before calling the model", async () => {
 	let calls = 0;
 	globalThis.fetch = async () => {
 		calls += 1;
-		return Response.json(
-			reply("stop", '{"text":"错误来源","sourceAnswerIds":["999"]}'),
-		);
+		return streamed(["不该调用"]);
 	};
-	await assert.rejects(
-		askFollowUp(options, followUpAnalysis, {
-			...followUpRequest,
-			answerId: "999",
-		}),
+	assert.throws(
+		() =>
+			askFollowUp(options, followUpAnalysis, {
+				...followUpRequest,
+				answerId: "999",
+			}),
 		{ code: "invalid_source" },
 	);
 	assert.equal(calls, 0);
-	await assert.rejects(
-		askFollowUp(options, followUpAnalysis, followUpRequest),
-		{
-			code: "model_invalid",
-		},
-	);
-	assert.equal(calls, 1);
 });

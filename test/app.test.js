@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { AppError } from "../extension/core/errors.js";
 import { createApp } from "../server/src/app.js";
 import { loadConfig } from "../server/src/config.js";
 
@@ -22,9 +23,20 @@ function appWith(analysis, env = {}) {
 			calls.messages.push(message);
 			return typeof analysis === "function" ? analysis() : analysis;
 		},
-		followUp: async (analysis, request) => {
+		followUp: (analysis, request) => {
 			calls.followUps.push({ analysis, request });
-			return { text: "追问回复", sourceAnswerIds: ["2"] };
+			return (async function* () {
+				yield { type: "delta", text: "追问" };
+				if (request.question === "中途失败") {
+					throw new AppError(
+						"model_unreachable",
+						"DeepSeek 连接中断，请重试。",
+						502,
+					);
+				}
+				yield { type: "delta", text: "回复[2]" };
+				yield { type: "done", truncated: false };
+			})();
 		},
 	};
 	return { app: createApp(loadConfig(env), () => analyzer), calls };
@@ -44,6 +56,13 @@ const post = (
 		},
 		{ incoming: { socket: { remoteAddress: address } } },
 	);
+
+/** Events of an NDJSON follow-up stream. */
+const readEvents = async (response) =>
+	(await response.text())
+		.split("\n")
+		.filter(Boolean)
+		.map((line) => JSON.parse(line));
 
 const validAnalysis = {
 	type: "stances",
@@ -189,8 +208,16 @@ test("uses the same version of the analysis on successive follow-ups without cal
 
 	const first = await send({ question: "概括第二条回答" });
 	assert.equal(first.status, 200);
-	const reply = await first.json();
-	const turns = [{ question: "概括第二条回答", reply }];
+	assert.match(first.headers.get("content-type"), /application\/x-ndjson/);
+	const events = await readEvents(first);
+	assert.deepEqual(events, [
+		{ type: "delta", text: "追问" },
+		{ type: "delta", text: "回复[2]" },
+		{ type: "done", truncated: false },
+	]);
+	const turns = [
+		{ question: "概括第二条回答", reply: { text: "追问回复[2]" } },
+	];
 	const second = await send({
 		question: "展开刚才那条",
 		answerId: "2",
@@ -199,7 +226,7 @@ test("uses the same version of the analysis on successive follow-ups without cal
 	});
 
 	assert.equal(second.status, 200);
-	assert.deepEqual(await second.json(), reply);
+	assert.deepEqual(await readEvents(second), events);
 	assert.deepEqual(calls.pages, [["123", 0]]);
 	assert.equal(calls.messages.length, 1);
 	assert.deepEqual(calls.followUps[1].analysis.answers, analysis.answers);
@@ -230,4 +257,19 @@ test("rejects follow-ups for another question or an outdated analysis", async ()
 	}
 	assert.equal(calls.followUps.length, 0);
 	assert.deepEqual(calls.pages, [["123", 0]]);
+});
+
+test("ends a follow-up stream that fails midway with an error event", async () => {
+	const { app } = appWith(validAnalysis);
+	const { analyzedAt } = await (await post(app, { questionId: "123" })).json();
+	const response = await post(
+		app,
+		{ questionId: "123", analyzedAt, question: "中途失败", turns: [] },
+		{ path: "/api/follow-up" },
+	);
+	assert.equal(response.status, 200);
+	assert.deepEqual(await readEvents(response), [
+		{ type: "delta", text: "追问" },
+		{ type: "error", message: "DeepSeek 连接中断，请重试。" },
+	]);
 });

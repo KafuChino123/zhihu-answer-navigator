@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { getConnInfo } from "@hono/node-server/conninfo";
 import { Hono } from "hono";
+import { stream } from "hono/streaming";
 import { rateLimiter } from "hono-rate-limiter";
 import { z } from "zod";
 import { AppError } from "../../extension/core/errors.js";
@@ -89,7 +90,31 @@ export function createApp(config, getAnalyzer) {
 				409,
 			);
 		}
-		return c.json(await getAnalyzer().followUp(analysis, request));
+		// Validates the request before the response starts, so a bad request
+		// still gets its HTTP status.
+		const events = getAnalyzer().followUp(analysis, request);
+		c.header("Content-Type", "application/x-ndjson; charset=utf-8");
+		return stream(
+			c,
+			async (output) => {
+				for await (const event of events) {
+					await output.writeln(JSON.stringify(event));
+				}
+			},
+			// The status is already sent; report the failure as the last line.
+			async (error, output) => {
+				console.error(error);
+				await output.writeln(
+					JSON.stringify({
+						type: "error",
+						message:
+							error instanceof AppError
+								? error.message
+								: "服务端发生未知错误。",
+					}),
+				);
+			},
+		);
 	});
 
 	app.onError((error, c) => {

@@ -4,6 +4,7 @@
 // otherwise the hosted service does.
 import { API_BASE } from "./config.js";
 import { askFollowUp, FOLLOW_UP_HISTORY } from "./core/follow-up.js";
+import { readLines } from "./core/lines.js";
 import { DEFAULT_MODEL, DEFAULT_REASONING_EFFORT } from "./core/model.js";
 import { createAnalyzer, runAnalysis } from "./core/pipeline.js";
 import {
@@ -80,7 +81,13 @@ export async function analyze({ questionId, title }) {
 	}
 }
 
-/** Run a turn against the saved analysis, even if the reader switches tabs. */
+/** How often a streaming reply is saved for the panel to show. */
+const PROGRESS_INTERVAL_MS = 80;
+
+/**
+ * Run a turn against the saved analysis, even if the reader switches tabs or
+ * closes the panel. The reply is saved as it streams in.
+ */
 export async function followUp({
 	questionId,
 	analyzedAt,
@@ -107,26 +114,44 @@ export async function followUp({
 		}
 
 		const turns = chat?.turns ?? [];
-		const pending = { question, answerId, quote };
-		await store.set({ [key]: { turns, pending } });
+		const asked = { question, answerId, quote };
+		const save = (text) =>
+			store.set({ [key]: { turns, pending: { ...asked, text } } });
+		await save("");
 		try {
 			const request = {
 				questionId,
 				analyzedAt,
-				...pending,
+				...asked,
 				turns: turns.slice(-FOLLOW_UP_HISTORY),
 			};
-			const reply = entry.ownKeys
-				? await requestWithOwnKey(entry.result, request)
-				: await postHosted(
-						"/api/follow-up",
-						request,
-						AbortSignal.timeout(28_000),
-					);
-			await store.set({ [key]: { turns: [...turns, { ...pending, reply }] } });
+			const events = entry.ownKeys
+				? await streamWithOwnKey(entry.result, request)
+				: streamHosted(request);
+			let text = "";
+			let truncated = false;
+			let savedAt = 0;
+			for await (const event of events) {
+				if (event.type === "done") {
+					truncated = event.truncated;
+					continue;
+				}
+				text += event.text;
+				if (Date.now() - savedAt >= PROGRESS_INTERVAL_MS) {
+					savedAt = Date.now();
+					await save(text);
+				}
+			}
+			text = text.trim();
+			if (!text) throw new Error("模型没有返回回复，请重试。");
+			await store.set({
+				[key]: {
+					turns: [...turns, { ...asked, reply: { text, truncated } }],
+				},
+			});
 		} catch (error) {
 			await store.set({
-				[key]: { turns, failed: { ...pending, message: error.message } },
+				[key]: { turns, failed: { ...asked, message: error.message } },
 			});
 		}
 	} finally {
@@ -134,7 +159,7 @@ export async function followUp({
 	}
 }
 
-async function requestWithOwnKey(analysis, request) {
+async function streamWithOwnKey(analysis, request) {
 	const keys = await loadOwnKeys();
 	if (!keys?.deepseekApiKey) {
 		throw new Error("请在设置中恢复 DeepSeek API Key，再继续追问。");
@@ -150,6 +175,24 @@ async function requestWithOwnKey(analysis, request) {
 	);
 }
 
+/** The hosted reply streams as one JSON event per line. */
+async function* streamHosted(request) {
+	const response = await sendHosted("/api/follow-up", request);
+	try {
+		for await (const line of readLines(response.body)) {
+			if (!line.trim()) continue;
+			const event = JSON.parse(line);
+			if (event.type === "error") throw new Error(event.message);
+			yield event;
+		}
+	} catch (cause) {
+		if (cause instanceof SyntaxError || cause.name === "TypeError") {
+			throw new Error("追问连接中断，请重试。", { cause });
+		}
+		throw cause;
+	}
+}
+
 async function requestHosted(questionId, questionTitle) {
 	const body = await postHosted("/api/analyze", { questionId, questionTitle });
 	// A backend started before the extension was updated returns an older shape.
@@ -159,25 +202,29 @@ async function requestHosted(questionId, questionTitle) {
 	return body;
 }
 
-async function postHosted(path, payload, signal) {
+async function postHosted(path, payload) {
+	const body = await (await sendHosted(path, payload)).json().catch(() => null);
+	if (!body) throw new Error("分析服务返回了无法读取的结果。");
+	return body;
+}
+
+/** POST to the hosted service; failures carry its reader-facing message. */
+async function sendHosted(path, payload) {
 	let response;
 	try {
 		response = await fetch(`${API_BASE}${path}`, {
 			method: "POST",
-			signal,
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify(payload),
 		});
-	} catch (cause) {
-		if (signal?.aborted) throw new Error("追问超时，请重试。", { cause });
+	} catch {
 		throw new Error(`无法连接分析服务（${API_BASE}），请确认后端已启动。`);
 	}
-	const body = await response.json().catch(() => null);
 	if (!response.ok) {
+		const body = await response.json().catch(() => null);
 		throw new Error(
 			body?.error?.message ?? `分析服务返回错误（HTTP ${response.status}）。`,
 		);
 	}
-	if (!body) throw new Error("分析服务返回了无法读取的结果。");
-	return body;
+	return response;
 }

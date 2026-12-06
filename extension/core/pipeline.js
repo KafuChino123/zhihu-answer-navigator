@@ -17,7 +17,7 @@ import {
  * @typedef {object} Analyzer
  * @property {(questionId: string, offset: number) => Promise<import("./zhihu.js").AnswerPage>} fetchPage
  * @property {(userMessage: string) => Promise<import("./analysis.js").Analysis>} analyzeAnswers
- * @property {(analysis: Awaited<ReturnType<typeof runAnalysis>>, request: import("./follow-up.js").FollowUpRequest) => Promise<import("./follow-up.js").FollowUpReply>} followUp
+ * @property {(analysis: Awaited<ReturnType<typeof runAnalysis>>, request: import("./follow-up.js").FollowUpRequest) => AsyncGenerator<import("./model.js").StreamEvent>} followUp
  */
 
 /**

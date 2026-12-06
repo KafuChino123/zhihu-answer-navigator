@@ -1,6 +1,7 @@
 import { z } from "../vendor/zod.js";
 import { parseAnalysis, SYSTEM_PROMPT } from "./analysis.js";
 import { AppError } from "./errors.js";
+import { readLines } from "./lines.js";
 
 const COMPLETIONS_ENDPOINT = "https://api.deepseek.com/chat/completions";
 
@@ -37,50 +38,20 @@ export async function analyzeAnswers(options, userMessage) {
 }
 
 /**
- * @param {{ apiKey: string, model: string, reasoningEffort: string }} options
- * @param {{role: string, content: string}[]} messages
- * @param {{ maxTokens?: number, signal?: AbortSignal }} [request]
+ * @typedef {{ apiKey: string, model: string, reasoningEffort: string }} ModelOptions
+ * @typedef {{ role: string, content: string }[]} Messages
  */
-export async function completeJson(
-	{ apiKey, model, reasoningEffort },
-	messages,
-	{ maxTokens, signal } = {},
-) {
-	let response;
-	try {
-		response = await fetch(COMPLETIONS_ENDPOINT, {
-			method: "POST",
-			signal,
-			headers: {
-				Authorization: `Bearer ${apiKey}`,
-				"Content-Type": "application/json",
-			},
-			body: JSON.stringify({
-				model,
-				reasoning_effort: reasoningEffort,
-				response_format: { type: "json_object" },
-				messages,
-				max_tokens: maxTokens,
-			}),
-		});
-	} catch (cause) {
-		if (signal?.aborted) {
-			throw new AppError(
-				"model_timeout",
-				"DeepSeek 回复超时，请重试。",
-				504,
-				cause,
-			);
-		}
-		throw new AppError(
-			"model_unreachable",
-			"无法连接 DeepSeek，请稍后重试。",
-			502,
-			cause,
-		);
-	}
-	if (!response.ok) throw statusError(response.status);
 
+/**
+ * One complete JSON reply.
+ * @param {ModelOptions} options
+ * @param {Messages} messages
+ */
+export async function completeJson(options, messages) {
+	const response = await requestCompletion(options, {
+		messages,
+		response_format: { type: "json_object" },
+	});
 	const completion = CompletionSchema.safeParse(
 		await response.json().catch(() => undefined),
 	);
@@ -101,6 +72,103 @@ export async function completeJson(
 		);
 	}
 	return choice.message.content;
+}
+
+const ChunkSchema = z.object({
+	choices: z.array(
+		z.object({
+			delta: z.object({ content: z.string().nullish() }),
+			finish_reason: z.string().nullish(),
+		}),
+	),
+});
+
+/**
+ * @typedef {{ type: "delta", text: string } | { type: "done", truncated: boolean }} StreamEvent
+ */
+
+/**
+ * A plain-text reply as it is written: text deltas, then whether the reply hit
+ * `maxTokens` and was cut short.
+ * @param {ModelOptions} options
+ * @param {Messages} messages
+ * @param {{ maxTokens: number, signal?: AbortSignal }} request
+ * @returns {AsyncGenerator<StreamEvent>}
+ */
+export async function* streamText(options, messages, { maxTokens, signal }) {
+	const response = await requestCompletion(
+		options,
+		{ messages, max_tokens: maxTokens, stream: true },
+		signal,
+	);
+	let finishReason;
+	try {
+		for await (const line of readLines(response.body)) {
+			if (!line.startsWith("data:")) continue;
+			const data = line.slice("data:".length).trim();
+			if (data === "[DONE]") break;
+			const chunk = ChunkSchema.safeParse(JSON.parse(data));
+			if (!chunk.success) {
+				throw new AppError(
+					"model_error",
+					"DeepSeek 返回的响应格式异常。",
+					502,
+					chunk.error,
+				);
+			}
+			for (const choice of chunk.data.choices) {
+				if (choice.delta.content) {
+					yield { type: "delta", text: choice.delta.content };
+				}
+				finishReason = choice.finish_reason ?? finishReason;
+			}
+		}
+	} catch (cause) {
+		if (cause instanceof AppError) throw cause;
+		throw connectionError(cause, signal, "DeepSeek 连接中断，请重试。");
+	}
+	if (finishReason !== "stop" && finishReason !== "length") {
+		throw new AppError(
+			"model_invalid",
+			`模型没有返回完整的回复（${finishReason ?? "连接中断"}）。`,
+			502,
+		);
+	}
+	yield { type: "done", truncated: finishReason === "length" };
+}
+
+/** @param {ModelOptions} options */
+async function requestCompletion(
+	{ apiKey, model, reasoningEffort },
+	body,
+	signal,
+) {
+	let response;
+	try {
+		response = await fetch(COMPLETIONS_ENDPOINT, {
+			method: "POST",
+			signal,
+			headers: {
+				Authorization: `Bearer ${apiKey}`,
+				"Content-Type": "application/json",
+			},
+			body: JSON.stringify({
+				model,
+				reasoning_effort: reasoningEffort,
+				...body,
+			}),
+		});
+	} catch (cause) {
+		throw connectionError(cause, signal, "无法连接 DeepSeek，请稍后重试。");
+	}
+	if (!response.ok) throw statusError(response.status);
+	return response;
+}
+
+function connectionError(cause, signal, message) {
+	return signal?.aborted
+		? new AppError("model_timeout", "DeepSeek 回复超时，请重试。", 504, cause)
+		: new AppError("model_unreachable", message, 502, cause);
 }
 
 function statusError(status) {
