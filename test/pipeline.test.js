@@ -64,7 +64,11 @@ test("gives up after the last retry with the model's error", async () => {
 
 test("does not retry failures another try cannot fix", async () => {
 	const analyzer = analyzerWith(() => {
-		throw new AppError("model_auth", "DeepSeek 鉴权失败，请检查 API Key。", 502);
+		throw new AppError(
+			"model_auth",
+			"DeepSeek 鉴权失败，请检查 API Key。",
+			502,
+		);
 	});
 	await assert.rejects(runAnalysis(analyzer, { questionId: "123" }), {
 		code: "model_auth",
