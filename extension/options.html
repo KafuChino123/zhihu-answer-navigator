@@ -12,11 +12,15 @@
 		<main>
 			<section class="font-settings" aria-labelledby="display-title">
 				<h3 id="display-title">显示</h3>
-				<label for="panel-font-size">侧栏字号</label>
-				<div class="font-size-control">
-					<input id="panel-font-size" type="range" aria-describedby="panel-font-size-value" />
-					<output id="panel-font-size-value" for="panel-font-size"></output>
+				<div class="font-head">
+					<span id="font-size-label">侧栏字号</span>
+					<button id="reset-font-size" type="button" class="link-button" hidden>恢复默认</button>
 				</div>
+				<fieldset class="stepper" aria-labelledby="font-size-label">
+					<button id="font-smaller" type="button" aria-label="缩小字号">−</button>
+					<output id="panel-font-size" aria-live="polite"></output>
+					<button id="font-larger" type="button" aria-label="放大字号">+</button>
+				</fieldset>
 			</section>
 			<section>
 				<h3>分析服务</h3>

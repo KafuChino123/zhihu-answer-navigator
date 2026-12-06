@@ -42,22 +42,62 @@ a {
 	gap: 8px;
 }
 
-.font-size-control {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto;
-	gap: 10px;
-	align-items: center;
+.font-head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	margin-bottom: 6px;
 }
 
-.font-size-control input {
-	width: 100%;
+.link-button {
+	padding: 0;
+	background: none;
+	color: var(--blue);
+	font-size: 12px;
+}
+
+.link-button:hover {
+	background: none;
+	text-decoration: underline;
+}
+
+/* Capsule: half-round − and + ends around the current size. */
+.stepper {
+	display: inline-grid;
+	grid-template-columns: 40px 64px 40px;
+	height: 32px;
 	margin: 0;
 	padding: 0;
-	accent-color: var(--blue);
+	border: 1px solid #d9e2ee;
+	border-radius: 999px;
+	overflow: hidden;
 }
 
-.font-size-control output {
-	min-width: 4em;
+.stepper button {
+	padding: 0;
+	border-radius: 0;
+	background: var(--surface);
+	color: var(--text);
+	font-size: 18px;
+	line-height: 1;
+}
+
+.stepper button:hover {
+	background: #eaf2ff;
+	color: var(--blue-dark);
+}
+
+.stepper button:disabled {
+	background: var(--surface);
 	color: var(--muted);
-	text-align: right;
+	opacity: 0.45;
+	cursor: default;
+}
+
+.stepper output {
+	display: grid;
+	place-items: center;
+	border-inline: 1px solid #d9e2ee;
+	background: #fff;
+	font-variant-numeric: tabular-nums;
 }
