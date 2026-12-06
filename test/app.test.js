@@ -218,32 +218,35 @@ const followUp = (app, analyzedAt) =>
 		{ path: "/api/follow-up" },
 	);
 
-test("a fresh analysis for one reader keeps another reader's conversation going", async () => {
+test("follow-ups after a fresh analysis use it and turn the earlier one away", async () => {
 	const { app, calls } = appWith(numberedAnalyses());
-	const shared = await (await post(app, { questionId: "123" })).json();
+	const earlier = await (await post(app, { questionId: "123" })).json();
 	const fresh = await (
-		await post(app, { questionId: "123", fresh: true }, { address: "10.0.0.2" })
+		await post(app, { questionId: "123", fresh: true })
 	).json();
-	assert.notEqual(fresh.analyzedAt, shared.analyzedAt);
+	assert.notEqual(fresh.analyzedAt, earlier.analyzedAt);
 
-	for (const { analyzedAt, judgment } of [shared, fresh]) {
-		const response = await followUp(app, analyzedAt);
-		assert.equal(response.status, 200);
-		await response.text();
-		assert.deepEqual(calls.followUps.at(-1).analysis.judgment, judgment);
-	}
+	const response = await followUp(app, fresh.analyzedAt);
+	assert.equal(response.status, 200);
+	await response.text();
+	assert.deepEqual(calls.followUps.at(-1).analysis.judgment, fresh.judgment);
+
+	const expired = await followUp(app, earlier.analyzedAt);
+	assert.equal(expired.status, 409);
+	assert.equal((await expired.json()).error.code, "analysis_expired");
+	assert.equal(calls.followUps.length, 1);
 });
 
 test("a failed fresh analysis leaves the previous one in place", async () => {
 	const { app, calls } = appWith(numberedAnalyses({ failOn: 2 }));
-	const shared = await (await post(app, { questionId: "123" })).json();
+	const earlier = await (await post(app, { questionId: "123" })).json();
 	const failed = await post(app, { questionId: "123", fresh: true });
 	assert.equal(failed.status, 500);
 
 	const later = await (await post(app, { questionId: "123" })).json();
-	assert.equal(later.analyzedAt, shared.analyzedAt);
+	assert.equal(later.analyzedAt, earlier.analyzedAt);
 	assert.equal(calls.messages.length, 2);
-	const response = await followUp(app, shared.analyzedAt);
+	const response = await followUp(app, earlier.analyzedAt);
 	assert.equal(response.status, 200);
 	await response.text();
 });

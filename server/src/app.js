@@ -38,9 +38,6 @@ export function createApp(config, getAnalyzer) {
 	const app = new Hono();
 	const samples = createCache(CACHE_TTL_MS);
 	const analyses = createCache(CACHE_TTL_MS);
-	// Every version a reader was given, by question and analyzedAt, so one
-	// reader's fresh analysis doesn't end another reader's conversation.
-	const versions = createCache(CACHE_TTL_MS);
 
 	const limit = rateLimiter({
 		windowMs: RATE_WINDOW_MS,
@@ -81,23 +78,20 @@ export function createApp(config, getAnalyzer) {
 			);
 		}
 		const { questionId, fresh } = question;
-		const analysis = await analyses.get(
-			questionId,
-			async () =>
-				analyzeSample(
-					getAnalyzer(),
-					question,
-					await samples.get(questionId, () =>
-						fetchSample(getAnalyzer(), questionId),
+		return c.json(
+			await analyses.get(
+				questionId,
+				async () =>
+					analyzeSample(
+						getAnalyzer(),
+						question,
+						await samples.get(questionId, () =>
+							fetchSample(getAnalyzer(), questionId),
+						),
 					),
-				),
-			{ fresh },
+				{ fresh },
+			),
 		);
-		await versions.get(
-			versionKey(questionId, analysis.analyzedAt),
-			async () => analysis,
-		);
-		return c.json(analysis);
 	});
 
 	app.post("/api/follow-up", async (c) => {
@@ -108,10 +102,9 @@ export function createApp(config, getAnalyzer) {
 			throw new AppError("invalid_request", "追问内容或分析记录无效。", 400);
 		}
 		const request = parsed.data;
-		const analysis = await versions.find(
-			versionKey(request.questionId, request.analyzedAt),
-		);
-		if (!analysis) {
+		// Only the question's current analysis takes follow-ups.
+		const analysis = await analyses.find(request.questionId);
+		if (!analysis || analysis.analyzedAt !== request.analyzedAt) {
 			throw new AppError(
 				"analysis_expired",
 				"这次分析已过期，请重新分析后再追问。",
@@ -213,8 +206,6 @@ export function createApp(config, getAnalyzer) {
 
 	return app;
 }
-
-const versionKey = (questionId, analyzedAt) => `${questionId}:${analyzedAt}`;
 
 /**
  * Results by key for `ttlMs`. Concurrent requests for a key share one run, and
