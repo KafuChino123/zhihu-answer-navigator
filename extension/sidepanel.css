@@ -241,7 +241,7 @@ details summary {
 	color: var(--blue);
 }
 
-/* Follow-up conversation, under the summary. */
+/* Follow-up conversation, at the end of the results. */
 .chat {
 	border-top: 1px solid var(--line);
 }
@@ -256,7 +256,14 @@ details summary {
 
 .chat-turn {
 	display: grid;
+	align-content: start;
 	gap: 10px;
+}
+
+/* The thread ends the page, so the latest turn reserves a screen's height:
+   its question can then scroll to the top while the reply streams in below. */
+.chat-turn:last-child {
+	min-height: calc(100vh - 64px - var(--follow-up-clearance, 0px));
 }
 
 .chat-question {

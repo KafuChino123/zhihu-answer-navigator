@@ -20,7 +20,8 @@ const MAX_INLINE_CITES = 3;
 export const typeLabel = (type) => TYPES[type].label;
 
 /**
- * Build the result view: the AI's judgment first, then one card per group.
+ * Build the result view: the AI's judgment, one card per group, the answers
+ * left out of the groups, and last the follow-up conversation if given.
  * @returns {Node[]}
  */
 export function renderAnalysis(
@@ -127,7 +128,6 @@ export function renderAnalysis(
 				`${vocab.label} · 基于 ${analyzedCount} 条回答摘要 · ${groups.length} ${vocab.unit}`,
 			),
 		),
-		...(followUp ? [followUp] : []),
 		el("h2", { className: "section-title" }, vocab.heading),
 		...groups.map(groupCard),
 		...(unassigned.length > 0
@@ -146,6 +146,7 @@ export function renderAnalysis(
 					),
 				]
 			: []),
+		...(followUp ? [followUp] : []),
 	];
 }
 

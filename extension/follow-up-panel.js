@@ -16,8 +16,8 @@ const SEND_ICON = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" s
 /** @typedef {{ answerId?: string, author?: string, quote?: Passage }} Attachments */
 
 /**
- * The follow-up conversation under the summary, and the composer docked at the
- * bottom of the panel.
+ * The follow-up conversation at the end of the results, and the composer docked
+ * at the bottom of the panel.
  * @param {(entry: object, question: string, attachments: Attachments) => Promise<string | null>} send
  *   Resolves to an error message, or null once the turn is under way.
  * @param {(answerId: string) => Promise<string | null>} findAuthor
