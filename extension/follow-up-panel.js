@@ -7,6 +7,8 @@ import { followUpKey } from "./session.js";
 /** Gap kept above a new question when the panel scrolls to it, clear of the settings button. */
 const SCROLL_MARGIN = 48;
 
+const CLOSE_ICON = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
+
 const SEND_ICON = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>`;
 
 /** @typedef {{ quote?: string, answerId?: string, author?: string }} Quote */
@@ -54,20 +56,17 @@ export function createFollowUpPanel(send, findAuthor) {
 			if (!form.contains(document.activeElement)) foldIfEmpty();
 		},
 	});
-	const close = el(
-		"button",
-		{
-			type: "button",
-			className: "chat-close",
-			ariaLabel: "收起追问",
-			title: "收起追问（Esc）",
-			onclick: () => {
-				setExpanded(false);
-				launch.focus({ preventScroll: true });
-			},
+	const close = el("button", {
+		type: "button",
+		className: "chat-close",
+		ariaLabel: "收起追问",
+		title: "收起追问（Esc）",
+		innerHTML: CLOSE_ICON,
+		onclick: () => {
+			setExpanded(false);
+			launch.focus({ preventScroll: true });
 		},
-		"×",
-	);
+	});
 	const toolbar = el("div", { className: "chat-toolbar" }, quoteChip, close);
 	const status = el("p", {
 		className: "chat-error",
