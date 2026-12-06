@@ -231,13 +231,12 @@ async function openQuestion(id) {
 	await chrome.windows.update(existing.windowId, { focused: true });
 }
 
-/** Open an answer right after the current tab; the panel stays where it is. */
+/**
+ * Show an answer in the question's own tab. The answer page belongs to the same
+ * question, so the panel keeps showing this analysis where the reader left it.
+ */
 function openAnswer(url) {
-	return chrome.tabs.create({
-		url,
-		index: activeTab.index + 1,
-		openerTabId: activeTab.id,
-	});
+	return chrome.tabs.update(activeTab.id, { url });
 }
 
 function setStatus(message, isError = false) {
