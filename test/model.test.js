@@ -59,7 +59,7 @@ const followUpRequest = {
 	analyzedAt: 100,
 	question: "展开这条回答",
 	answerId: "72",
-	quote: "先租比较灵活",
+	quote: { text: "买房适合长期居住", answerId: "83" },
 	turns: [
 		{ question: "先列出不同做法", reply: { text: "其中一条建议先租[1]" } },
 	],
@@ -124,7 +124,7 @@ test("streams a reply to the follow-up from numbered excerpts and history", asyn
 	assert.deepEqual(JSON.parse(latestQuestion.content), {
 		question: "展开这条回答",
 		answerNumber: 1,
-		quote: "先租比较灵活",
+		quote: { text: "买房适合长期居住", answerNumber: 2 },
 	});
 });
 
@@ -144,19 +144,24 @@ test("fails a reply the model stopped for another reason", async () => {
 	);
 });
 
-test("rejects a selected answer outside the analysis before calling the model", async () => {
+test("rejects a quoted answer or passage from outside the analysis before calling the model", async () => {
 	let calls = 0;
 	globalThis.fetch = async () => {
 		calls += 1;
 		return streamed(["不该调用"]);
 	};
-	assert.throws(
-		() =>
-			askFollowUp(options, followUpAnalysis, {
-				...followUpRequest,
-				answerId: "999",
-			}),
-		{ code: "invalid_source" },
-	);
+	for (const outside of [
+		{ answerId: "999" },
+		{ quote: { text: "别处的片段", answerId: "999" } },
+	]) {
+		assert.throws(
+			() =>
+				askFollowUp(options, followUpAnalysis, {
+					...followUpRequest,
+					...outside,
+				}),
+			{ code: "invalid_source" },
+		);
+	}
 	assert.equal(calls, 0);
 });

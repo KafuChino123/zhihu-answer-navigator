@@ -221,7 +221,7 @@ test("uses the same version of the analysis on successive follow-ups without cal
 	const second = await send({
 		question: "展开刚才那条",
 		answerId: "2",
-		quote: "摘要 2",
+		quote: { text: "摘要 2", answerId: "2", author: "只给读者看" },
 		turns,
 	});
 
@@ -232,7 +232,10 @@ test("uses the same version of the analysis on successive follow-ups without cal
 	assert.deepEqual(calls.followUps[1].analysis.answers, analysis.answers);
 	assert.deepEqual(calls.followUps[1].request.turns, turns);
 	assert.equal(calls.followUps[1].request.answerId, "2");
-	assert.equal(calls.followUps[1].request.quote, "摘要 2");
+	assert.deepEqual(calls.followUps[1].request.quote, {
+		text: "摘要 2",
+		answerId: "2",
+	});
 });
 
 test("rejects follow-ups for another question or an outdated analysis", async () => {

@@ -11,12 +11,14 @@ const CLOSE_ICON = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" 
 
 const SEND_ICON = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>`;
 
-/** @typedef {{ quote?: string, answerId?: string, author?: string }} Quote */
+/** @typedef {{ answerId: string, author?: string }} AnswerQuote A whole answer brought into the question. */
+/** @typedef {{ text: string, answerId?: string, author?: string }} Passage Text the reader picked out. */
+/** @typedef {{ answerId?: string, author?: string, quote?: Passage }} Attachments */
 
 /**
  * The follow-up conversation under the summary, and the composer docked at the
  * bottom of the panel.
- * @param {(entry: object, question: string, selection?: Quote) => Promise<string | null>} send
+ * @param {(entry: object, question: string, attachments: Attachments) => Promise<string | null>} send
  *   Resolves to an error message, or null once the turn is under way.
  * @param {(answerId: string) => Promise<string | null>} findAuthor
  *   The author of an answer, read from the Zhihu page open in the tab.
@@ -43,16 +45,25 @@ export function createFollowUpPanel(send, findAuthor) {
 		title: "发送（Enter）",
 		innerHTML: SEND_ICON,
 	});
-	/** Grey offer to quote the answer open in the tab; blue once a quote is attached. */
-	const quoteChip = el("button", {
+	/** Grey offer to quote the answer open in the tab; blue once it is attached. */
+	const answerChip = el("button", {
 		type: "button",
 		className: "chat-chip",
 		onclick: () => {
-			if (!selected) {
+			if (!answerQuote) {
 				quoteCurrentAnswer();
 				return;
 			}
-			setQuote();
+			setAnswerQuote();
+			if (!form.contains(document.activeElement)) foldIfEmpty();
+		},
+	});
+	/** A passage the reader picked out, alongside or instead of the whole answer. */
+	const passageChip = el("button", {
+		type: "button",
+		className: "chat-chip is-active",
+		onclick: () => {
+			setPassage();
 			if (!form.contains(document.activeElement)) foldIfEmpty();
 		},
 	});
@@ -67,7 +78,12 @@ export function createFollowUpPanel(send, findAuthor) {
 			launch.focus({ preventScroll: true });
 		},
 	});
-	const toolbar = el("div", { className: "chat-toolbar" }, quoteChip, close);
+	const toolbar = el(
+		"div",
+		{ className: "chat-toolbar" },
+		el("div", { className: "chat-chips" }, answerChip, passageChip),
+		close,
+	);
 	const status = el("p", {
 		className: "chat-error",
 		role: "alert",
@@ -119,11 +135,14 @@ export function createFollowUpPanel(send, findAuthor) {
 	let key;
 	let answers = [];
 	let currentAnswer;
-	/** @type {Quote | undefined} */
-	let selected;
+	/** @type {AnswerQuote | undefined} */
+	let answerQuote;
+	/** @type {Passage | undefined} */
+	let passage;
 	let textSelection;
-	/** Counts author lookups, so a late answer cannot replace a newer quote. */
-	let lookup = 0;
+	/** Count changes to each attachment, so a late author lookup cannot replace a newer one. */
+	let answerVersion = 0;
+	let passageVersion = 0;
 	let analysisPending = false;
 	let sendingKey;
 	/** Turns drawn in the thread. Turns only append, so a streaming update redraws just the reply. */
@@ -147,7 +166,7 @@ export function createFollowUpPanel(send, findAuthor) {
 
 	/** Fold back into the capsule once the composer holds nothing. */
 	function foldIfEmpty() {
-		if (!input.value.trim() && !selected) {
+		if (!input.value.trim() && !answerQuote && !passage) {
 			setError();
 			setExpanded(false);
 		}
@@ -161,60 +180,76 @@ export function createFollowUpPanel(send, findAuthor) {
 		foldIfEmpty();
 	});
 
-	/** A whole answer or a passage, named by its author when the page shows it. */
-	function quoteLabel({ quote, author }) {
-		return `${quote ? "引用片段" : "引用回答"}${author ? `：${author} 的回答` : ""}`;
+	const answerLabel = (author) =>
+		`引用回答${author ? `：${author} 的回答` : ""}`;
+	const passageLabel = ({ author }) =>
+		`引用片段${author ? `：${author} 的回答` : ""}`;
+
+	/** @param {AnswerQuote} [value] Detaches the answer when omitted. */
+	function setAnswerQuote(value) {
+		answerVersion += 1;
+		answerQuote = value;
+		updateChips();
 	}
 
-	/**
-	 * Attach a quote to the next question: an answer by itself, or a passage
-	 * (from that answer, if known). Called with nothing, it detaches the quote.
-	 */
-	function setQuote(quote, answerId, author) {
-		lookup += 1;
-		selected =
-			quote || answerId
-				? { quote: quote?.slice(0, MAX_QUOTE_LENGTH), answerId, author }
-				: undefined;
+	/** @param {Passage} [value] Detaches the passage when omitted. */
+	function setPassage(value) {
+		passageVersion += 1;
+		passage = value && {
+			...value,
+			text: value.text.slice(0, MAX_QUOTE_LENGTH),
+		};
 		updateChips();
+	}
+
+	/** @param {Attachments} [attachments] Clears both when omitted. */
+	function restoreAttachments({ answerId, author, quote } = {}) {
+		setAnswerQuote(answerId ? { answerId, author } : undefined);
+		setPassage(quote);
 	}
 
 	/** Quoting a whole answer needs its author, so the reader knows what is attached. */
 	async function quoteCurrentAnswer() {
 		const { id } = currentAnswer;
-		const author = await lookUpAuthor(id);
-		if (author === undefined) return;
+		const version = answerVersion;
+		const author = await findAuthor(id);
+		if (version !== answerVersion) return;
 		if (!author) {
 			setError("没能在知乎页面上读到这条回答的作者，请刷新页面后再试。");
 			return;
 		}
-		selectQuote(undefined, id, author);
-	}
-
-	/** Resolves to undefined if another quote was attached or removed meanwhile. */
-	async function lookUpAuthor(answerId) {
-		const mine = ++lookup;
-		const author = await findAuthor(answerId);
-		return mine === lookup ? author : undefined;
+		setAnswerQuote({ answerId: id, author });
+		openComposer();
 	}
 
 	function updateChips() {
-		quoteChip.hidden = !selected && !currentAnswer;
-		quoteChip.classList.toggle("is-active", Boolean(selected));
-		quoteChip.textContent = selected ? quoteLabel(selected) : "引用当前回答";
-		quoteChip.title = selected
-			? `${selected.quote ? `「${selected.quote}」\n` : ""}点击取消引用`
+		answerChip.hidden = !answerQuote && !currentAnswer;
+		answerChip.classList.toggle("is-active", Boolean(answerQuote));
+		answerChip.ariaPressed = String(Boolean(answerQuote));
+		answerChip.textContent = answerQuote
+			? answerLabel(answerQuote.author)
+			: "引用当前回答";
+		answerChip.title = answerQuote
+			? "点击取消引用"
 			: "把当前打开的回答带进追问";
-		quoteChip.ariaPressed = String(Boolean(selected));
+		passageChip.hidden = !passage;
+		passageChip.textContent = passage ? passageLabel(passage) : "";
+		passageChip.title = passage ? `「${passage.text}」\n点击移除` : "";
 	}
 
-	/** Attach a quote and return to the input. A passage from an answer is named by its author if the page shows it. */
-	async function selectQuote(quote, answerId, author) {
-		setQuote(quote, answerId, author);
+	/**
+	 * Attach a passage and return to the input. A passage from an answer is
+	 * named by its author if the page shows it.
+	 */
+	async function selectQuote(text, answerId, author) {
+		setPassage({ text, answerId, author });
 		openComposer();
 		if (!answerId || author) return;
-		const found = await lookUpAuthor(answerId);
-		if (found) setQuote(quote, answerId, found);
+		const version = passageVersion;
+		const found = await findAuthor(answerId);
+		if (found && version === passageVersion) {
+			setPassage({ text, answerId, author: found });
+		}
 	}
 
 	function updateSelection() {
@@ -273,15 +308,19 @@ export function createFollowUpPanel(send, findAuthor) {
 		launch.textContent = waiting ? "正在回复……" : "追问";
 	}
 
-	function userBubble(turn) {
-		const { question, quote, answerId } = turn;
+	function userBubble({ question, answerId, author, quote }) {
 		return el(
 			"div",
 			{ className: "chat-question" },
-			...(quote || answerId
-				? [el("span", { className: "chat-quote-label" }, quoteLabel(turn))]
+			...(answerId
+				? [el("span", { className: "chat-quote-label" }, answerLabel(author))]
 				: []),
-			...(quote ? [el("blockquote", {}, quote)] : []),
+			...(quote
+				? [
+						el("span", { className: "chat-quote-label" }, passageLabel(quote)),
+						el("blockquote", {}, quote.text),
+					]
+				: []),
 			el("p", {}, question),
 		);
 	}
@@ -391,7 +430,7 @@ export function createFollowUpPanel(send, findAuthor) {
 			cancelScroll?.();
 			drawnCount = undefined;
 			input.value = "";
-			setQuote();
+			restoreAttachments();
 			setExpanded(false);
 			selectionAction.hidden = true;
 		}
@@ -401,7 +440,7 @@ export function createFollowUpPanel(send, findAuthor) {
 		setError(chat?.failed?.message);
 		if (chat?.failed && !input.value) {
 			input.value = chat.failed.question;
-			setQuote(chat.failed.quote, chat.failed.answerId, chat.failed.author);
+			restoreAttachments(chat.failed);
 			setExpanded(true);
 		}
 		setDisabled();
@@ -422,16 +461,21 @@ export function createFollowUpPanel(send, findAuthor) {
 		const question = input.value.trim();
 		if (!key || !question || submit.disabled) return;
 		const targetKey = key;
-		const context = selected;
+		/** @type {Attachments} */
+		const attachments = {
+			answerId: answerQuote?.answerId,
+			author: answerQuote?.author,
+			quote: passage,
+		};
 		sendingKey = targetKey;
 		scrollToNew = targetKey;
 		input.value = "";
-		setQuote();
+		restoreAttachments();
 		setError();
 		setDisabled();
 		let error;
 		try {
-			error = await send(entry, question, context);
+			error = await send(entry, question, attachments);
 		} catch (cause) {
 			error = cause.message;
 		} finally {
@@ -440,7 +484,7 @@ export function createFollowUpPanel(send, findAuthor) {
 		if (error && key === targetKey) {
 			scrollToNew = undefined;
 			input.value = question;
-			setQuote(context?.quote, context?.answerId, context?.author);
+			restoreAttachments(attachments);
 			setError(error);
 			setExpanded(true);
 		}

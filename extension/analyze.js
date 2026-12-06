@@ -115,8 +115,8 @@ export async function followUp({
 		}
 
 		const turns = chat?.turns ?? [];
-		// The author only labels the quote for the reader.
-		const asked = { question, answerId, quote, author };
+		// Authors only label the quotes for the reader; the model never sees them.
+		const asked = { question, answerId, author, quote };
 		const save = (text) =>
 			store.set({ [key]: { turns, pending: { ...asked, text } } });
 		await save("");

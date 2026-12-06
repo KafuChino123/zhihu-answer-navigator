@@ -378,7 +378,7 @@ details summary {
 	right: 0;
 	bottom: 0;
 	left: 0;
-	padding: 16px 12px 12px;
+	padding: 12px 10px 10px;
 	background: linear-gradient(to top, #fff 70%, rgb(255 255 255 / 0));
 }
 
@@ -391,8 +391,8 @@ details summary {
 
 .chat-composer {
 	display: grid;
-	gap: 8px;
-	padding: 10px 8px 8px 14px;
+	gap: 2px;
+	padding: 6px 6px 6px 12px;
 	border: 1px solid #d9e2ee;
 	border-radius: 20px;
 	background: #fff;
@@ -408,13 +408,20 @@ details summary {
 .chat-toolbar,
 .chat-field {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) 34px;
+	grid-template-columns: minmax(0, 1fr) 32px;
 	gap: 8px;
 }
 
 .chat-toolbar {
 	align-items: center;
-	min-height: 28px;
+	min-height: 26px;
+}
+
+.chat-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	min-width: 0;
 }
 
 .chat-field {
@@ -426,8 +433,8 @@ details summary {
 	justify-self: center;
 	display: grid;
 	place-items: center;
-	width: 28px;
-	height: 28px;
+	width: 26px;
+	height: 26px;
 	padding: 0;
 	border-radius: 50%;
 	background: transparent;
@@ -440,10 +447,9 @@ details summary {
 }
 
 .chat-chip {
-	justify-self: start;
 	min-width: 0;
 	max-width: 100%;
-	padding: 3px 12px;
+	padding: 2px 10px;
 	border: 1px solid #dfe4ea;
 	border-radius: 999px;
 	background: #f5f7f9;
@@ -482,10 +488,10 @@ details summary {
 .chat-field textarea {
 	box-sizing: border-box;
 	field-sizing: content;
-	min-height: calc(44rem / 14);
+	min-height: calc(36rem / 14);
 	max-height: calc(160rem / 14);
 	width: 100%;
-	padding: calc(10rem / 14) 0;
+	padding: calc(6rem / 14) 0;
 	border: 0;
 	outline: none;
 	background: transparent;
@@ -498,9 +504,9 @@ details summary {
 .chat-send {
 	display: grid;
 	place-items: center;
-	width: 34px;
-	height: 34px;
-	margin-bottom: 5px;
+	width: 32px;
+	height: 32px;
+	margin-bottom: 2px;
 	padding: 0;
 	border-radius: 50%;
 }
