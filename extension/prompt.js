@@ -37,6 +37,8 @@ shadow.innerHTML = `
 let state = { question: false, panelOpen: false };
 let dismissedUrl;
 let selectedText;
+/** The answer card the selection sits in, if any. */
+let selectedAnswer;
 const card = shadow.querySelector(".card");
 const quoteButton = shadow.querySelector(".quote");
 
@@ -67,6 +69,7 @@ function updateSelection() {
 		!element?.closest("input, textarea, [contenteditable]")
 			? text
 			: undefined;
+	selectedAnswer = selectedText ? element?.closest(".AnswerItem") : null;
 	render();
 	if (selectedText) {
 		const rect = range.getBoundingClientRect();
@@ -94,7 +97,12 @@ window.addEventListener(
 quoteButton.addEventListener("pointerdown", (event) => event.preventDefault());
 quoteButton.addEventListener("click", () => {
 	if (!selectedText) return;
-	chrome.runtime.sendMessage({ type: "open-panel", quote: selectedText });
+	chrome.runtime.sendMessage({
+		type: "open-panel",
+		quote: selectedText,
+		answerId: selectedAnswer?.getAttribute("name") ?? undefined,
+		author: selectedAnswer && authorOf(selectedAnswer),
+	});
 	window.getSelection()?.removeAllRanges();
 });
 shadow.querySelector(".open").addEventListener("click", openPanel);
@@ -103,7 +111,21 @@ shadow.querySelector(".close").addEventListener("click", () => {
 	render();
 });
 
-chrome.runtime.onMessage.addListener((message) => {
+/** Zhihu marks each answer card with its author in schema.org markup. */
+function authorOf(answerCard) {
+	return (
+		answerCard.querySelector('[itemprop="author"] meta[itemprop="name"]')
+			?.content || undefined
+	);
+}
+
+chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 	if (message.type === "state-changed") refresh();
+	if (message.type === "answer-author") {
+		const card = document.querySelector(
+			`.AnswerItem[name="${CSS.escape(message.answerId)}"]`,
+		);
+		sendResponse((card && authorOf(card)) ?? null);
+	}
 });
 refresh();

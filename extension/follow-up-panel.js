@@ -9,13 +9,17 @@ const SCROLL_MARGIN = 48;
 
 const SEND_ICON = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>`;
 
+/** @typedef {{ quote?: string, answerId?: string, author?: string }} Quote */
+
 /**
  * The follow-up conversation under the summary, and the composer docked at the
  * bottom of the panel.
- * @param {(entry: object, question: string, selection?: { quote: string, answerId?: string }) => Promise<string | null>} send
+ * @param {(entry: object, question: string, selection?: Quote) => Promise<string | null>} send
  *   Resolves to an error message, or null once the turn is under way.
+ * @param {(answerId: string) => Promise<string | null>} findAuthor
+ *   The author of an answer, read from the Zhihu page open in the tab.
  */
-export function createFollowUpPanel(send) {
+export function createFollowUpPanel(send, findAuthor) {
 	const thread = el("ol", { className: "chat-thread" });
 	const transcript = el(
 		"section",
@@ -42,8 +46,12 @@ export function createFollowUpPanel(send) {
 		type: "button",
 		className: "chat-chip",
 		onclick: () => {
-			if (selected) setQuote();
-			else selectQuote(undefined, currentAnswer.id);
+			if (!selected) {
+				quoteCurrentAnswer();
+				return;
+			}
+			setQuote();
+			if (!form.contains(document.activeElement)) foldIfEmpty();
 		},
 	});
 	const chips = el("div", { className: "chat-chips" }, quoteChip);
@@ -59,7 +67,18 @@ export function createFollowUpPanel(send) {
 		el("div", { className: "chat-field" }, input, submit),
 		status,
 	);
-	const dock = el("div", { className: "chat-dock", hidden: true }, form);
+	/** The composer stays folded into this capsule until the reader wants to ask. */
+	const launch = el(
+		"button",
+		{ type: "button", className: "chat-launch", onclick: () => openComposer() },
+		"追问",
+	);
+	const dock = el(
+		"div",
+		{ className: "chat-dock", hidden: true },
+		launch,
+		form,
+	);
 	new ResizeObserver(() => {
 		document.documentElement.style.setProperty(
 			"--follow-up-clearance",
@@ -87,8 +106,11 @@ export function createFollowUpPanel(send) {
 	let key;
 	let answers = [];
 	let currentAnswer;
+	/** @type {Quote | undefined} */
 	let selected;
 	let textSelection;
+	/** Counts author lookups, so a late answer cannot replace a newer quote. */
+	let lookup = 0;
 	let analysisPending = false;
 	let sendingKey;
 	/** Turns drawn in the thread. Turns only append, so a streaming update redraws just the reply. */
@@ -99,27 +121,68 @@ export function createFollowUpPanel(send) {
 	let scrollToNew;
 	let cancelScroll;
 
-	/** The answer's number as the summary lists it. */
-	function answerLabel(answerId) {
-		return `#${answers.findIndex(({ id }) => id === answerId) + 1}`;
+	function setExpanded(expanded) {
+		launch.hidden = expanded;
+		form.hidden = !expanded;
+		dock.classList.toggle("is-open", expanded);
 	}
 
-	/** What a quote refers to: a whole answer, a passage of one, or other text. */
-	function quoteLabel({ quote, answerId }) {
-		if (!quote) return `引用回答：${answerLabel(answerId)}`;
-		return answerId ? `引用片段：${answerLabel(answerId)}` : "引用选中内容";
+	function openComposer() {
+		setExpanded(true);
+		input.focus({ preventScroll: true });
+	}
+
+	/** Fold back into the capsule once the composer holds nothing. */
+	function foldIfEmpty() {
+		if (!input.value.trim() && !selected) {
+			setError();
+			setExpanded(false);
+		}
+	}
+	form.addEventListener("focusout", (event) => {
+		if (!form.contains(event.relatedTarget)) foldIfEmpty();
+	});
+	form.addEventListener("keydown", (event) => {
+		if (event.key !== "Escape") return;
+		input.blur();
+		foldIfEmpty();
+	});
+
+	/** A whole answer or a passage, named by its author when the page shows it. */
+	function quoteLabel({ quote, author }) {
+		return `${quote ? "引用片段" : "引用回答"}${author ? `：${author} 的回答` : ""}`;
 	}
 
 	/**
 	 * Attach a quote to the next question: an answer by itself, or a passage
 	 * (from that answer, if known). Called with nothing, it detaches the quote.
 	 */
-	function setQuote(quote, answerId) {
+	function setQuote(quote, answerId, author) {
+		lookup += 1;
 		selected =
 			quote || answerId
-				? { quote: quote?.slice(0, MAX_QUOTE_LENGTH), answerId }
+				? { quote: quote?.slice(0, MAX_QUOTE_LENGTH), answerId, author }
 				: undefined;
 		updateChips();
+	}
+
+	/** Quoting a whole answer needs its author, so the reader knows what is attached. */
+	async function quoteCurrentAnswer() {
+		const { id } = currentAnswer;
+		const author = await lookUpAuthor(id);
+		if (author === undefined) return;
+		if (!author) {
+			setError("没能在知乎页面上读到这条回答的作者，请刷新页面后再试。");
+			return;
+		}
+		selectQuote(undefined, id, author);
+	}
+
+	/** Resolves to undefined if another quote was attached or removed meanwhile. */
+	async function lookUpAuthor(answerId) {
+		const mine = ++lookup;
+		const author = await findAuthor(answerId);
+		return mine === lookup ? author : undefined;
 	}
 
 	function updateChips() {
@@ -132,9 +195,13 @@ export function createFollowUpPanel(send) {
 		quoteChip.ariaPressed = String(Boolean(selected));
 	}
 
-	function selectQuote(quote, answerId) {
-		setQuote(quote, answerId);
-		input.focus({ preventScroll: true });
+	/** Attach a quote and return to the input. A passage from an answer is named by its author if the page shows it. */
+	async function selectQuote(quote, answerId, author) {
+		setQuote(quote, answerId, author);
+		openComposer();
+		if (!answerId || author) return;
+		const found = await lookUpAuthor(answerId);
+		if (found) setQuote(quote, answerId, found);
 	}
 
 	function updateSelection() {
@@ -190,6 +257,7 @@ export function createFollowUpPanel(send) {
 		submit.disabled = waiting || !input.value.trim();
 		submit.classList.toggle("is-busy", waiting);
 		input.placeholder = waiting ? "正在回复……" : "就这道题继续问……";
+		launch.textContent = waiting ? "正在回复……" : "追问";
 	}
 
 	function userBubble(turn) {
@@ -311,6 +379,7 @@ export function createFollowUpPanel(send) {
 			drawnCount = undefined;
 			input.value = "";
 			setQuote();
+			setExpanded(false);
 			selectionAction.hidden = true;
 		}
 		shownChat = chat;
@@ -319,7 +388,8 @@ export function createFollowUpPanel(send) {
 		setError(chat?.failed?.message);
 		if (chat?.failed && !input.value) {
 			input.value = chat.failed.question;
-			setQuote(chat.failed.quote, chat.failed.answerId);
+			setQuote(chat.failed.quote, chat.failed.answerId, chat.failed.author);
+			setExpanded(true);
 		}
 		setDisabled();
 	}
@@ -357,8 +427,9 @@ export function createFollowUpPanel(send) {
 		if (error && key === targetKey) {
 			scrollToNew = undefined;
 			input.value = question;
-			setQuote(context?.quote, context?.answerId);
+			setQuote(context?.quote, context?.answerId, context?.author);
 			setError(error);
+			setExpanded(true);
 		}
 		setDisabled();
 	});

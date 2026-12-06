@@ -94,6 +94,7 @@ export async function followUp({
 	question,
 	answerId,
 	quote,
+	author,
 }) {
 	const key = followUpKey({ questionId, analyzedAt });
 	if (running.has(key)) return;
@@ -114,7 +115,8 @@ export async function followUp({
 		}
 
 		const turns = chat?.turns ?? [];
-		const asked = { question, answerId, quote };
+		// The author only labels the quote for the reader.
+		const asked = { question, answerId, quote, author };
 		const save = (text) =>
 			store.set({ [key]: { turns, pending: { ...asked, text } } });
 		await save("");

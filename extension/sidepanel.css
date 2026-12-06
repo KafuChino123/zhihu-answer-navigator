@@ -366,15 +366,27 @@ details summary {
 	}
 }
 
-/* Composer, docked at the bottom of the panel. */
+/* Composer, folded into a capsule at the bottom right until needed. */
 .chat-dock {
 	position: fixed;
+	right: 12px;
+	bottom: 12px;
+	z-index: 2;
+}
+
+.chat-dock.is-open {
 	right: 0;
 	bottom: 0;
 	left: 0;
-	z-index: 2;
 	padding: 16px 12px 12px;
 	background: linear-gradient(to top, #fff 70%, rgb(255 255 255 / 0));
+}
+
+.chat-launch {
+	padding: 8px 18px;
+	border-radius: 999px;
+	font-weight: 600;
+	box-shadow: 0 4px 14px #1763c442;
 }
 
 .chat-composer {

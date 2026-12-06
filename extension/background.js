@@ -1,6 +1,6 @@
 import { analyze, followUp } from "./analyze.js";
 import { MAX_QUOTE_LENGTH } from "./core/follow-up.js";
-import { parseAnswerId, parseQuestionId } from "./question.js";
+import { parseQuestionId } from "./question.js";
 import { PAGE_QUOTE } from "./session.js";
 
 const OPEN_WINDOWS_KEY = "openPanelWindows";
@@ -67,10 +67,12 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
 				? message.quote.trim().slice(0, MAX_QUOTE_LENGTH)
 				: "";
 		if (questionId && quote) {
+			const text = (value) => (typeof value === "string" ? value : undefined);
 			chrome.storage.session.set({
 				[PAGE_QUOTE + tab.id]: {
 					questionId,
-					answerId: parseAnswerId(tab.url),
+					answerId: text(message.answerId),
+					author: text(message.author),
 					quote,
 				},
 			});

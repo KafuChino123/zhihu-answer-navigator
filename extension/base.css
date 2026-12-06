@@ -54,3 +54,8 @@ button.secondary {
 button.secondary:hover {
 	background: #eef4ff;
 }
+
+[hidden] {
+	/* biome-ignore lint/complexity/noImportantStyles: class rules that set display must not override the hidden attribute. */
+	display: none !important;
+}

@@ -43,16 +43,22 @@ let shownEntry;
 const windowId = (await chrome.windows.getCurrent()).id;
 let activeTab;
 let refreshSeq = 0;
-const followUp = createFollowUpPanel((entry, question, selection) =>
-	chrome.runtime.sendMessage({
-		type: "follow-up",
-		request: {
-			questionId: entry.questionId,
-			analyzedAt: entry.analyzedAt,
-			question,
-			...selection,
-		},
-	}),
+const followUp = createFollowUpPanel(
+	(entry, question, selection) =>
+		chrome.runtime.sendMessage({
+			type: "follow-up",
+			request: {
+				questionId: entry.questionId,
+				analyzedAt: entry.analyzedAt,
+				question,
+				...selection,
+			},
+		}),
+	// A tab opened before the extension loaded has no content script to ask.
+	(answerId) =>
+		chrome.tabs
+			.sendMessage(activeTab.id, { type: "answer-author", answerId })
+			.catch(() => null),
 );
 document.body.append(followUp.dock, followUp.selectionAction);
 
@@ -150,7 +156,11 @@ function renderCurrent() {
 	) {
 		delete store[quoteKey];
 		chrome.storage.session.remove(quoteKey);
-		followUp.selectQuote(selection.quote, findAnswer(selection.answerId)?.id);
+		followUp.selectQuote(
+			selection.quote,
+			findAnswer(selection.answerId)?.id,
+			selection.author,
+		);
 	}
 	resultEl.classList.toggle("stale", busy);
 }
