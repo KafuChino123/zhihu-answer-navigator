@@ -1,8 +1,8 @@
-import { API_BASE } from "./config.js";
 import { cleanQuestionTitle, parseQuestionId } from "./question.js";
 import { el, renderAnalysis, typeLabel } from "./render.js";
+import { ANALYSIS, ERROR, idsUnder, PENDING, VIEW } from "./session.js";
 
-const STORAGE_PREFIX = "analysis:";
+const TOP = { scrollTop: 0, open: [] };
 
 const questionEl = document.getElementById("question");
 const analyzeButton = document.getElementById("analyze");
@@ -13,18 +13,10 @@ const historyEl = document.getElementById("history");
 const historyList = document.getElementById("history-list");
 
 /**
- * Completed analyses by question ID, mirrored from chrome.storage.session so
- * they survive tab switches and panel reloads until the browser closes.
- * @type {Map<string, { questionId: string, title?: string, analyzedAt: number, result: object }>}
+ * Mirror of chrome.storage.session (see session.js). It outlives the panel, so
+ * results, running analyses and the reader's place survive closing it.
  */
-const analyses = new Map();
-/** Questions this panel is analyzing right now: ID → title. */
-const pending = new Map();
-/** The last failure per question, until it is analyzed again. */
-const errors = new Map();
-
-/** Where the reader left each question: question ID → its analysis time and view. */
-const views = new Map();
+const store = await chrome.storage.session.get(null);
 
 /** @type {{ id: string, title?: string } | null} */
 let current = null;
@@ -34,64 +26,33 @@ const windowId = (await chrome.windows.getCurrent()).id;
 let activeTab;
 let refreshSeq = 0;
 
+/** Show the active tab's question. Resolves to false if a newer call took over. */
 async function refresh() {
 	const seq = ++refreshSeq;
 	const [tab] = await chrome.tabs.query({ active: true, windowId });
-	if (seq !== refreshSeq) return;
+	if (seq !== refreshSeq) return false;
 	activeTab = tab;
-	const id = parseQuestionId(tab?.url);
+	const id = parseQuestionId(tab?.pendingUrl ?? tab?.url);
 	current = id ? { id, title: cleanQuestionTitle(tab.title) } : null;
 	render();
+	return true;
 }
 
-async function analyze() {
-	if (!current || pending.has(current.id)) return;
-	const question = current;
-	pending.set(question.id, question.title);
-	errors.delete(question.id);
-	render();
-	try {
-		const result = await requestAnalysis(question);
-		const entry = {
-			questionId: question.id,
-			title: question.title,
-			analyzedAt: Date.now(),
-			result,
-		};
-		await chrome.storage.session.set({
-			[STORAGE_PREFIX + question.id]: entry,
-		});
-		analyses.set(question.id, entry);
-	} catch (error) {
-		errors.set(question.id, error.message);
-	} finally {
-		pending.delete(question.id);
-		render();
-	}
+/**
+ * Follow the active tab to another page, and close when it is not a question
+ * page. The prompt on question pages offers to reopen the panel.
+ */
+async function follow() {
+	if ((await refresh()) && !current) await chrome.sidePanel.close({ windowId });
 }
 
-async function requestAnalysis({ id, title }) {
-	let response;
-	try {
-		response = await fetch(`${API_BASE}/api/analyze`, {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ questionId: id, questionTitle: title }),
-		});
-	} catch {
-		throw new Error(`无法连接分析服务（${API_BASE}），请确认后端已启动。`);
-	}
-	const body = await response.json().catch(() => null);
-	if (!response.ok) {
-		throw new Error(
-			body?.error?.message ?? `分析服务返回错误（HTTP ${response.status}）。`,
-		);
-	}
-	// A backend started before the extension was updated returns an older shape.
-	if (!Array.isArray(body?.judgment) || !body.certainty) {
-		throw new Error("分析服务版本过旧，请重启后端（npm start）后重试。");
-	}
-	return body;
+/** The background worker runs the analysis, so closing the panel keeps it going. */
+function analyze() {
+	if (!current) return;
+	chrome.runtime.sendMessage({
+		type: "analyze",
+		question: { questionId: current.id, title: current.title },
+	});
 }
 
 function render() {
@@ -111,9 +72,9 @@ function renderCurrent() {
 		return;
 	}
 
-	const entry = analyses.get(current.id);
-	const busy = pending.has(current.id);
-	const error = errors.get(current.id);
+	const entry = store[ANALYSIS + current.id];
+	const busy = PENDING + current.id in store;
+	const error = store[ERROR + current.id];
 	questionEl.replaceChildren(
 		el("p", { className: "label" }, "当前问题"),
 		el("h2", {}, entry?.title ?? current.title ?? `问题 ${current.id}`),
@@ -139,35 +100,29 @@ function renderCurrent() {
 
 /**
  * Rebuild the result only when it changes, so open sections stay open. Each
- * question keeps its scroll position and expanded sections across tab switches.
+ * question reopens at the reader's saved scroll position and expanded sections.
  */
 function showEntry(entry) {
 	if (entry === shownEntry) return;
-	if (shownEntry) {
-		views.set(shownEntry.questionId, {
-			analyzedAt: shownEntry.analyzedAt,
-			view: captureView(),
-		});
-	}
 	shownEntry = entry;
 	resultEl.replaceChildren(...(entry ? renderAnalysis(entry.result) : []));
-	const saved = entry && views.get(entry.questionId);
+	const saved = entry && store[VIEW + entry.questionId];
 	// A fresh analysis of the question starts at the top.
-	restoreView(
-		saved && saved.analyzedAt === entry.analyzedAt
-			? saved.view
-			: { scrollTop: 0, open: [] },
-	);
+	restoreView(entry && saved?.analyzedAt === entry.analyzedAt ? saved : TOP);
 }
 
-/** The reader's place in the result: scroll offset and expanded sections. */
-function captureView() {
-	return {
+/** Save the reader's place in the shown result: scroll offset and expanded sections. */
+function saveView() {
+	if (!shownEntry) return;
+	const key = VIEW + shownEntry.questionId;
+	store[key] = {
+		analyzedAt: shownEntry.analyzedAt,
 		scrollTop: document.scrollingElement.scrollTop,
 		open: [...resultEl.querySelectorAll("details")].flatMap((details, i) =>
 			details.open ? [i] : [],
 		),
 	};
+	chrome.storage.session.set({ [key]: store[key] });
 }
 
 function restoreView({ scrollTop, open }) {
@@ -177,10 +132,17 @@ function restoreView({ scrollTop, open }) {
 }
 
 function renderHistory() {
-	const ids = new Set([...pending.keys(), ...analyses.keys()]);
+	const ids = new Set([
+		...idsUnder(store, PENDING),
+		...idsUnder(store, ANALYSIS),
+	]);
 	ids.delete(current?.id);
 	const items = [...ids]
-		.map((id) => ({ id, entry: analyses.get(id), busy: pending.has(id) }))
+		.map((id) => ({
+			id,
+			entry: store[ANALYSIS + id],
+			busy: PENDING + id in store,
+		}))
 		.sort(
 			(a, b) =>
 				b.busy - a.busy ||
@@ -202,7 +164,7 @@ function renderHistory() {
 					el(
 						"span",
 						{ className: "history-title" },
-						entry?.title ?? pending.get(id) ?? `问题 ${id}`,
+						entry?.title ?? store[PENDING + id]?.title ?? `问题 ${id}`,
 					),
 					el(
 						"span",
@@ -251,21 +213,24 @@ const formatTime = (time) =>
 		minute: "2-digit",
 	});
 
-for (const [key, entry] of Object.entries(
-	await chrome.storage.session.get(null),
-)) {
-	if (key.startsWith(STORAGE_PREFIX)) analyses.set(entry.questionId, entry);
-}
 chrome.storage.session.onChanged.addListener((changes) => {
-	for (const [key, { newValue }] of Object.entries(changes)) {
-		if (!key.startsWith(STORAGE_PREFIX)) continue;
-		const id = key.slice(STORAGE_PREFIX.length);
-		if (newValue) analyses.set(id, newValue);
-		else analyses.delete(id);
+	const keys = Object.keys(changes);
+	for (const key of keys) {
+		const { newValue } = changes[key];
+		if (newValue === undefined) delete store[key];
+		else store[key] = newValue;
 	}
-	render();
+	// Saved views only matter when a result is rebuilt.
+	if (!keys.every((key) => key.startsWith(VIEW))) render();
 });
 analyzeButton.addEventListener("click", analyze);
+let saveTimer;
+document.addEventListener("scroll", () => {
+	clearTimeout(saveTimer);
+	saveTimer = setTimeout(saveView, 150);
+});
+// toggle does not bubble.
+resultEl.addEventListener("toggle", saveView, true);
 resultEl.addEventListener("click", (event) => {
 	const link = event.target.closest("a[href]");
 	// Modified and middle clicks keep the browser's own new-tab behavior.
@@ -275,10 +240,14 @@ resultEl.addEventListener("click", (event) => {
 	openAnswer(link.href);
 });
 chrome.tabs.onActivated.addListener((info) => {
-	if (info.windowId === windowId) refresh();
+	if (info.windowId === windowId) follow();
 });
 chrome.tabs.onUpdated.addListener((_tabId, change, tab) => {
-	if (tab.active && tab.windowId === windowId && (change.url || change.title))
-		refresh();
+	if (!tab.active || tab.windowId !== windowId) return;
+	// Chrome hides the URL of pages outside host_permissions, so leaving Zhihu
+	// shows up only as a load starting.
+	if (change.url || change.status === "loading") follow();
+	else if (change.title) refresh();
 });
+// Opened from the toolbar on another page, the panel stays until the tab moves on.
 refresh();

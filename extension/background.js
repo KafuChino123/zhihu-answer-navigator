@@ -1,9 +1,11 @@
+import { analyze } from "./analyze.js";
 import { parseQuestionId } from "./question.js";
 
 const OPEN_WINDOWS_KEY = "openPanelWindows";
 
-// One panel per window: it stays put across tab switches and follows the
-// active tab, so Chrome never animates it out and back in.
+// One panel per window: it stays put across tab switches between question
+// pages and follows the active tab, so Chrome never animates it out and back
+// in. It closes itself on other pages.
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
 
 async function openWindows() {
@@ -34,6 +36,10 @@ async function notifyTab(tabId) {
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
 	const tab = sender.tab;
+	if (message.type === "analyze") {
+		analyze(message.question);
+		return;
+	}
 	if (message.type === "get-state") {
 		openWindows().then((ids) =>
 			reply({

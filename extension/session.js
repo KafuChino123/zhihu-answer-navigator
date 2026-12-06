@@ -1,0 +1,18 @@
+// Key prefixes in chrome.storage.session, followed by a question ID. The
+// background worker writes analyses, pending marks and errors; the panel
+// writes where the reader left each question.
+
+/** @type {string} A completed analysis: { questionId, title, analyzedAt, result }. */
+export const ANALYSIS = "analysis:";
+/** @type {string} An analysis in flight: { title }. */
+export const PENDING = "pending:";
+/** @type {string} The last failure message, until the question is analyzed again. */
+export const ERROR = "error:";
+/** @type {string} The reader's place: { analyzedAt, scrollTop, open }. */
+export const VIEW = "view:";
+
+/** Question IDs stored under a prefix. */
+export const idsUnder = (items, prefix) =>
+	Object.keys(items).flatMap((key) =>
+		key.startsWith(prefix) ? [key.slice(prefix.length)] : [],
+	);

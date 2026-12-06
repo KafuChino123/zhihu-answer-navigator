@@ -28,7 +28,7 @@ To try the UI without credentials, run `ANALYZE_FIXTURE=fixtures/demo-analysis.j
 
 1. Open `chrome://extensions`, enable Developer mode, and click **Load unpacked**.
 2. Select the `extension/` folder.
-3. Open a Zhihu question and click **打开侧边栏** on the prompt (or the extension icon), then click **分析这道题**. The panel stays open as you switch tabs and keeps each question's place.
+3. Open a Zhihu question and click **打开侧边栏** on the prompt (or the extension icon), then click **分析这道题**. The panel follows you between question pages and closes on other pages; reopen it from the prompt and it returns to where you left each question. Answer links open in the same tab.
 
 For a backend other than `http://localhost:8787`, change `API_BASE` in `extension/config.js` and `host_permissions` in `extension/manifest.json`.
 
