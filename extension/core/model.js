@@ -27,14 +27,30 @@ const CompletionSchema = z.object({
  * @param {string} userMessage
  * @returns {Promise<import("./analysis.js").Analysis>}
  */
-export async function analyzeAnswers(
+export async function analyzeAnswers(options, userMessage) {
+	return parseAnalysis(
+		await completeJson(options, [
+			{ role: "system", content: SYSTEM_PROMPT },
+			{ role: "user", content: userMessage },
+		]),
+	);
+}
+
+/**
+ * @param {{ apiKey: string, model: string, reasoningEffort: string }} options
+ * @param {{role: string, content: string}[]} messages
+ * @param {{ maxTokens?: number, signal?: AbortSignal }} [request]
+ */
+export async function completeJson(
 	{ apiKey, model, reasoningEffort },
-	userMessage,
+	messages,
+	{ maxTokens, signal } = {},
 ) {
 	let response;
 	try {
 		response = await fetch(COMPLETIONS_ENDPOINT, {
 			method: "POST",
+			signal,
 			headers: {
 				Authorization: `Bearer ${apiKey}`,
 				"Content-Type": "application/json",
@@ -43,13 +59,19 @@ export async function analyzeAnswers(
 				model,
 				reasoning_effort: reasoningEffort,
 				response_format: { type: "json_object" },
-				messages: [
-					{ role: "system", content: SYSTEM_PROMPT },
-					{ role: "user", content: userMessage },
-				],
+				messages,
+				max_tokens: maxTokens,
 			}),
 		});
 	} catch (cause) {
+		if (signal?.aborted) {
+			throw new AppError(
+				"model_timeout",
+				"DeepSeek 回复超时，请重试。",
+				504,
+				cause,
+			);
+		}
 		throw new AppError(
 			"model_unreachable",
 			"无法连接 DeepSeek，请稍后重试。",
@@ -74,11 +96,11 @@ export async function analyzeAnswers(
 	if (choice.finish_reason !== "stop") {
 		throw new AppError(
 			"model_invalid",
-			`模型没有返回完整的分析结果（${choice.finish_reason}）。`,
+			`模型没有返回完整的结果（${choice.finish_reason}）。`,
 			502,
 		);
 	}
-	return parseAnalysis(choice.message.content);
+	return choice.message.content;
 }
 
 function statusError(status) {

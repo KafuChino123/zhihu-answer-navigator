@@ -10,6 +10,11 @@ export const PENDING = "pending:";
 export const ERROR = "error:";
 /** @type {string} The reader's place: { analyzedAt, scrollTop, open }. */
 export const VIEW = "view:";
+export const FOLLOW_UP = "follow-up:";
+
+/** Each version of a question's analysis has its own conversation and sources. */
+export const followUpKey = ({ questionId, analyzedAt }) =>
+	`${FOLLOW_UP}${questionId}:${analyzedAt}`;
 
 /** Question IDs stored under a prefix. */
 export const idsUnder = (items, prefix) =>

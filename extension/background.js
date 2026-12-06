@@ -1,4 +1,4 @@
-import { analyze } from "./analyze.js";
+import { analyze, followUp } from "./analyze.js";
 import { parseQuestionId } from "./question.js";
 
 const OPEN_WINDOWS_KEY = "openPanelWindows";
@@ -39,6 +39,13 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
 	if (message.type === "analyze") {
 		analyze(message.question);
 		return;
+	}
+	if (message.type === "follow-up") {
+		followUp(message.request).then(
+			() => reply(null),
+			(error) => reply(error.message),
+		);
+		return true;
 	}
 	if (message.type === "get-state") {
 		openWindows().then((ids) =>

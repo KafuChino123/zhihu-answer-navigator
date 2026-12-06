@@ -240,6 +240,74 @@ details summary {
 	color: var(--blue);
 }
 
+.follow-up {
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	padding: 10px 12px;
+}
+
+.follow-up h2 {
+	margin: 0 0 8px;
+	font-size: 14px;
+}
+
+.follow-up-thread {
+	list-style: none;
+	padding: 0;
+	margin: 0;
+	max-height: 32vh;
+	overflow-y: auto;
+}
+
+.follow-up-turn {
+	padding: 6px 0;
+	border-top: 1px solid var(--line);
+}
+
+.follow-up-turn p {
+	margin: 4px 0;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.answer-actions,
+.follow-up-references {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.ask-about-answer,
+.follow-up-focus {
+	background: transparent;
+	color: var(--blue-dark);
+	padding: 2px 4px;
+	font-size: 12px;
+}
+
+.ask-about-answer:hover,
+.follow-up-focus:hover {
+	background: var(--surface);
+}
+
+.follow-up form {
+	display: grid;
+	justify-items: start;
+	gap: 6px;
+	margin-top: 8px;
+}
+
+.follow-up textarea {
+	box-sizing: border-box;
+	width: 100%;
+	border: 1px solid var(--line);
+	border-radius: 4px;
+	padding: 6px 8px;
+	resize: vertical;
+	font: inherit;
+}
+
 .history {
 	border-top: 1px solid var(--line);
 	padding-top: 8px;

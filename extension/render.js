@@ -23,16 +23,19 @@ export const typeLabel = (type) => TYPES[type].label;
  * Build the result view: the AI's judgment first, then one card per group.
  * @returns {Node[]}
  */
-export function renderAnalysis({
-	provenance,
-	analyzedCount,
-	type,
-	certainty,
-	judgment,
-	groups,
-	unassignedReason,
-	answers,
-}) {
+export function renderAnalysis(
+	{
+		provenance,
+		analyzedCount,
+		type,
+		certainty,
+		judgment,
+		groups,
+		unassignedReason,
+		answers,
+	},
+	followUp,
+) {
 	const vocab = TYPES[type];
 	const ranked = type === "recommendations";
 	const indexById = new Map(answers.map((answer, i) => [answer.id, i + 1]));
@@ -41,19 +44,11 @@ export function renderAnalysis({
 	const unassigned = answers.filter((answer) => !assigned.has(answer.id));
 
 	const cites = (ids) => {
-		const shown = ids.slice(0, MAX_INLINE_CITES).map((id) =>
-			el(
-				"a",
-				{
-					className: "cite",
-					href: answerById.get(id).url,
-					target: "_blank",
-					rel: "noopener",
-					title: "查看原回答",
-				},
-				String(indexById.get(id)),
-			),
-		);
+		const shown = ids
+			.slice(0, MAX_INLINE_CITES)
+			.map((id) =>
+				answerLink(answerById.get(id), String(indexById.get(id)), "cite"),
+			);
 		const rest = ids.length - shown.length;
 		return el(
 			"sup",
@@ -88,9 +83,10 @@ export function renderAnalysis({
 					el("span", { className: "index" }, `#${indexById.get(id)}`),
 					el("p", { className: "excerpt" }, answer.excerpt),
 					el(
-						"a",
-						{ href: answer.url, target: "_blank", rel: "noopener" },
-						"查看原回答",
+						"div",
+						{ className: "answer-actions" },
+						answerLink(answer, "查看原回答"),
+						...(followUp ? [askAboutButton(id)] : []),
 					),
 				);
 			}),
@@ -153,6 +149,7 @@ export function renderAnalysis({
 				`${vocab.label} · 基于 ${analyzedCount} 条回答摘要 · ${groups.length} ${vocab.unit}`,
 			),
 		),
+		...(followUp ? [followUp] : []),
 		el("h2", { className: "section-title" }, vocab.heading),
 		...groups.map(groupCard),
 		...(unassigned.length > 0
@@ -172,6 +169,32 @@ export function renderAnalysis({
 				]
 			: []),
 	];
+}
+
+export function answerLink(answer, label, className = "") {
+	return el(
+		"a",
+		{
+			className,
+			href: answer.url,
+			target: "_blank",
+			rel: "noopener",
+			title: "查看原回答",
+		},
+		label,
+	);
+}
+
+export function askAboutButton(id) {
+	return el(
+		"button",
+		{
+			type: "button",
+			className: "ask-about-answer",
+			value: id,
+		},
+		"追问这条",
+	);
 }
 
 function shareBar(fraction) {

@@ -1,6 +1,14 @@
+import { createFollowUpPanel } from "./follow-up-panel.js";
 import { cleanQuestionTitle, parseQuestionId } from "./question.js";
 import { el, renderAnalysis, typeLabel } from "./render.js";
-import { ANALYSIS, ERROR, idsUnder, PENDING, VIEW } from "./session.js";
+import {
+	ANALYSIS,
+	ERROR,
+	followUpKey,
+	idsUnder,
+	PENDING,
+	VIEW,
+} from "./session.js";
 
 const TOP = { scrollTop: 0, open: [] };
 
@@ -25,6 +33,17 @@ let shownEntry;
 const windowId = (await chrome.windows.getCurrent()).id;
 let activeTab;
 let refreshSeq = 0;
+const followUp = createFollowUpPanel((entry, question, answerId) =>
+	chrome.runtime.sendMessage({
+		type: "follow-up",
+		request: {
+			questionId: entry.questionId,
+			analyzedAt: entry.analyzedAt,
+			question,
+			answerId,
+		},
+	}),
+);
 
 /** Show the active tab's question. Resolves to false if a newer call took over. */
 async function refresh() {
@@ -69,6 +88,7 @@ function renderCurrent() {
 		analyzedAtEl.textContent = "";
 		setStatus();
 		showEntry(undefined);
+		followUp.render(undefined);
 		return;
 	}
 
@@ -95,6 +115,7 @@ function renderCurrent() {
 		setStatus(error, true);
 	}
 	showEntry(entry);
+	followUp.render(entry, entry && store[followUpKey(entry)], busy);
 	resultEl.classList.toggle("stale", busy);
 }
 
@@ -105,7 +126,11 @@ function renderCurrent() {
 function showEntry(entry) {
 	if (entry === shownEntry) return;
 	shownEntry = entry;
-	resultEl.replaceChildren(...(entry ? renderAnalysis(entry.result) : []));
+	const chat =
+		entry?.result.provenance === "live" ? followUp.element : undefined;
+	resultEl.replaceChildren(
+		...(entry ? renderAnalysis(entry.result, chat) : []),
+	);
 	const saved = entry && store[VIEW + entry.questionId];
 	// A fresh analysis of the question starts at the top.
 	restoreView(entry && saved?.analyzedAt === entry.analyzedAt ? saved : TOP);
@@ -232,6 +257,11 @@ document.addEventListener("scroll", () => {
 // toggle does not bubble.
 resultEl.addEventListener("toggle", saveView, true);
 resultEl.addEventListener("click", (event) => {
+	const source = event.target.closest(".ask-about-answer");
+	if (source) {
+		followUp.selectAnswer(source.value);
+		return;
+	}
 	const link = event.target.closest("a[href]");
 	// Modified and middle clicks keep the browser's own new-tab behavior.
 	if (!link || event.button !== 0) return;
