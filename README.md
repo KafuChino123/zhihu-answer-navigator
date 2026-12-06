@@ -1,10 +1,10 @@
 # 知乎观点导航 Zhihu Viewpoint Navigator
 
-A Chrome side panel for Zhihu question pages. It samples up to 30 answer summaries from the Zhihu Open API, has one DeepSeek call classify the question (viewpoints, recommendations, methods, experiences, or explanations), write a short summary, and group the answers, linking every sentence back to the original answers. Results are kept per question for the browser session, so switching tabs never loses them.
+A Chrome side panel for Zhihu question pages. It samples up to 30 answer summaries from the Zhihu Open API, has one DeepSeek call classify the question (viewpoints, recommendations, methods, experiences, or explanations), write its own calibrated judgment, and group the answers, linking every sentence back to the original answers. Results are kept per question for the browser session, so switching tabs never loses them.
 
 ## Setup
 
-Requires Node.js 22+ and Chrome 126+.
+Requires Node.js 22+ and Chrome 142+.
 
 ```bash
 npm install
@@ -28,7 +28,7 @@ To try the UI without credentials, run `ANALYZE_FIXTURE=fixtures/demo-analysis.j
 
 1. Open `chrome://extensions`, enable Developer mode, and click **Load unpacked**.
 2. Select the `extension/` folder.
-3. Open a Zhihu question, click the extension icon, then click **分析这道题**.
+3. Open a Zhihu question and click **打开侧边栏** on the prompt (or the extension icon), then click **分析这道题**. Each question tab keeps its own panel, which hides on other tabs. Tick **在知乎问题页自动打开侧边栏** to open it on your first click on any question page.
 
 For a backend other than `http://localhost:8787`, change `API_BASE` in `extension/config.js` and `host_permissions` in `extension/manifest.json`.
 

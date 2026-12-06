@@ -11,6 +11,7 @@ const statusEl = document.getElementById("status");
 const resultEl = document.getElementById("result");
 const historyEl = document.getElementById("history");
 const historyList = document.getElementById("history-list");
+const autoOpenInput = document.getElementById("auto-open");
 
 /**
  * Completed analyses by question ID, mirrored from chrome.storage.session so
@@ -26,13 +27,11 @@ const errors = new Map();
 /** @type {{ id: string, title?: string } | null} */
 let current = null;
 let shownEntry;
-let refreshSeq = 0;
+/** The tab this panel belongs to: Chrome opens a tab's panel while it is active. */
+const [ownTab] = await chrome.tabs.query({ active: true, currentWindow: true });
 
-async function refresh() {
-	const seq = ++refreshSeq;
-	const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-	if (seq !== refreshSeq) return;
-	const id = parseQuestionId(tab?.url);
+function showTab(tab) {
+	const id = parseQuestionId(tab.url);
 	current = id ? { id, title: cleanQuestionTitle(tab.title) } : null;
 	render();
 }
@@ -175,17 +174,23 @@ function renderHistory() {
 }
 
 /** Focus a tab already showing the question, or open one. */
+/** Show the question in its tab, opening one if needed, with its panel open. */
 async function openQuestion(id) {
-	const tabs = await chrome.tabs.query({
-		url: `https://www.zhihu.com/question/${id}*`,
-	});
-	const tab = tabs.find((candidate) => parseQuestionId(candidate.url) === id);
-	if (!tab) {
-		await chrome.tabs.create({ url: `https://www.zhihu.com/question/${id}` });
-		return;
-	}
-	await chrome.tabs.update(tab.id, { active: true });
+	const url = `https://www.zhihu.com/question/${id}`;
+	const existing = (await chrome.tabs.query({ url: `${url}*` })).find(
+		(candidate) => parseQuestionId(candidate.url) === id,
+	);
+	const tab = existing
+		? await chrome.tabs.update(existing.id, { active: true })
+		: await chrome.tabs.create({ url });
 	await chrome.windows.update(tab.windowId, { focused: true });
+	// A new tab has no panel configured yet; open() needs one, within this click.
+	await chrome.sidePanel.setOptions({
+		tabId: tab.id,
+		path: "sidepanel.html",
+		enabled: true,
+	});
+	await chrome.sidePanel.open({ tabId: tab.id });
 }
 
 function setStatus(message, isError = false) {
@@ -215,8 +220,12 @@ chrome.storage.session.onChanged.addListener((changes) => {
 	render();
 });
 analyzeButton.addEventListener("click", analyze);
-chrome.tabs.onActivated.addListener(refresh);
-chrome.tabs.onUpdated.addListener((_tabId, change, tab) => {
-	if (tab.active && (change.url || change.title)) refresh();
+autoOpenInput.checked =
+	(await chrome.storage.local.get("autoOpen")).autoOpen === true;
+autoOpenInput.addEventListener("change", () =>
+	chrome.storage.local.set({ autoOpen: autoOpenInput.checked }),
+);
+chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
+	if (tabId === ownTab.id && (change.url || change.title)) showTab(tab);
 });
-refresh();
+showTab(ownTab);

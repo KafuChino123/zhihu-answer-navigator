@@ -3,16 +3,23 @@
 	"name": "知乎观点导航",
 	"description": "在知乎问题页查看回答中的主要观点，并跳转到原回答。",
 	"version": "0.1.0",
-	"minimum_chrome_version": "126",
+	"minimum_chrome_version": "142",
 	"action": {
-		"default_title": "打开知乎观点导航"
+		"default_title": "在知乎问题页打开观点导航"
 	},
 	"background": {
-		"service_worker": "background.js"
+		"service_worker": "background.js",
+		"type": "module"
 	},
 	"side_panel": {
 		"default_path": "sidepanel.html"
 	},
 	"permissions": ["sidePanel", "storage"],
-	"host_permissions": ["https://www.zhihu.com/*", "http://localhost:8787/*"]
+	"host_permissions": ["https://www.zhihu.com/*", "http://localhost:8787/*"],
+	"content_scripts": [
+		{
+			"matches": ["https://www.zhihu.com/*"],
+			"js": ["prompt.js"]
+		}
+	]
 }
