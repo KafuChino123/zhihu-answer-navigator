@@ -35,7 +35,7 @@ To try the UI without credentials, run `ANALYZE_FIXTURE=fixtures/demo-analysis.j
 2. Select the `extension/` folder.
 3. Open a Zhihu question and click **打开侧边栏** on the prompt (or the extension icon), then click **分析这道题**. The panel follows you between question pages and closes on other pages; reopen it from the prompt and it returns to where you left each question. Answer links open in the same tab.
 
-For a backend other than `http://localhost:8787`, change `API_BASE` in `extension/config.js` and `host_permissions` in `extension/manifest.json`.
+The extension uses the hosted backend at `https://backend-production-c43bf231.up.railway.app` (Railway, with `TRUST_PROXY=true`). To use a local backend instead, change `API_BASE` in `extension/config.js` and its entry in `host_permissions` in `extension/manifest.json` to `http://localhost:8787`.
 
 The Zhihu, DeepSeek and analysis code lives in `extension/core/` and is shared by the backend and the extension's own-key mode. The extension has no build step; it loads zod from `extension/vendor/zod.js`.
 

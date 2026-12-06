@@ -21,7 +21,7 @@
 	"permissions": ["sidePanel", "storage"],
 	"host_permissions": [
 		"https://www.zhihu.com/*",
-		"http://localhost:8787/*",
+		"https://backend-production-c43bf231.up.railway.app/*",
 		"https://developer.zhihu.com/*",
 		"https://api.deepseek.com/*"
 	],
