@@ -196,7 +196,7 @@ function renderCurrent() {
 		? "重新分析"
 		: error
 			? "重试"
-			: "分析这道题";
+			: "分析这个问题";
 	analyzedAtEl.textContent =
 		entry && !busy ? `分析于 ${formatTime(entry.analyzedAt)}` : "";
 	if (busy) {

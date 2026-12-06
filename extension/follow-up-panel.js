@@ -33,8 +33,8 @@ export function createFollowUpPanel(send, findAuthor) {
 	);
 
 	const input = el("textarea", {
-		ariaLabel: "追问这道题",
-		placeholder: "就这道题继续问……",
+		ariaLabel: "追问这个问题",
+		placeholder: "就这个问题继续问……",
 		maxLength: MAX_FOLLOW_UP_LENGTH,
 		rows: 1,
 	});
@@ -292,7 +292,7 @@ export function createFollowUpPanel(send, findAuthor) {
 			(key !== undefined && sendingKey === key);
 		submit.disabled = waiting || !input.value.trim();
 		submit.classList.toggle("is-busy", waiting);
-		input.placeholder = waiting ? "正在回复……" : "就这道题继续问……";
+		input.placeholder = waiting ? "正在回复……" : "就这个问题继续问……";
 		launch.textContent = waiting ? "正在回复……" : "追问";
 	}
 

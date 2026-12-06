@@ -26,7 +26,7 @@ shadow.innerHTML = `
 </style>
 <div class="card" role="dialog" aria-label="山竹 - 知乎观点导航">
 	<div>
-		<p>用 AI 速览这道题的回答</p>
+		<p>用 AI 速览这个问题的回答</p>
 		<small>山竹 - 知乎观点导航</small>
 	</div>
 	<button class="open" type="button">打开侧边栏</button>

@@ -149,7 +149,7 @@ export async function collectSample(fetchPage) {
 	if (records.size === 0) {
 		throw new AppError(
 			"empty_sample",
-			"这道题暂时没有可用的回答摘要，换一道回答更多的问题试试。",
+			"这个问题暂时没有可用的回答摘要，换一个回答更多的问题试试。",
 			404,
 		);
 	}
