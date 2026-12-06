@@ -13,6 +13,6 @@
 	"side_panel": {
 		"default_path": "sidepanel.html"
 	},
-	"permissions": ["sidePanel", "activeTab"],
-	"host_permissions": ["http://localhost:8787/*"]
+	"permissions": ["sidePanel"],
+	"host_permissions": ["https://www.zhihu.com/*", "http://localhost:8787/*"]
 }

@@ -33,11 +33,7 @@ async function refresh() {
 function renderQuestion() {
 	if (current.kind === "none") {
 		questionEl.replaceChildren(
-			el(
-				"p",
-				{ className: "hint" },
-				"请打开一个知乎问题页面，然后点击浏览器工具栏中的扩展图标。",
-			),
+			el("p", { className: "hint" }, "请在当前标签页打开一个知乎问题页面。"),
 		);
 		analyzeButton.hidden = true;
 		return;
