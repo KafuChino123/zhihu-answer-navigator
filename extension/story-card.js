@@ -55,8 +55,11 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 .step { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .step .dot {
 	display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
-	border: 1px solid #d3d6dc; font-size: 12px; line-height: 1;
+	border: 1px solid #d3d6dc; line-height: 1;
+	font: 600 11.5px/1 -apple-system, "Helvetica Neue", Arial, sans-serif;
+	font-variant-numeric: tabular-nums;
 }
+.step .dot svg { display: block; }
 .step.now { color: var(--ink); font-weight: 600; }
 .step.now .dot { border-color: var(--blue); background: var(--blue); color: #fff; }
 .step.done { color: var(--blue); }
@@ -99,12 +102,12 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 }
 .reply.pending { color: var(--mute); }
 .answer {
-	display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; align-items: start;
+	display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 8px; align-items: start;
 	justify-self: start; max-width: 94%;
 }
 .answer .reply { max-width: none; }
 .mark { width: 22px; height: 22px; border-radius: 6px; flex: none; }
-.answer .mark { margin-top: 6px; }
+.answer .mark { width: 28px; height: 28px; border-radius: 8px; margin-top: 4px; transform: scaleX(-1); }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .tag {
 	display: inline-flex; align-items: center; padding: 0 8px; border-radius: 4px;

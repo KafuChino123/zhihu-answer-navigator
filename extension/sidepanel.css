@@ -899,11 +899,16 @@ details summary {
 
 .chat-answer {
 	display: grid;
-	grid-template-columns: 22px minmax(0, 1fr);
+	grid-template-columns: 28px minmax(0, 1fr);
 	gap: 8px;
 	align-items: start;
 }
 
+/* Mirrored so the fox faces its reply. */
 .chat-answer .ai-mark {
-	margin-top: 3px;
+	width: 28px;
+	height: 28px;
+	border-radius: 8px;
+	margin-top: -1px;
+	transform: scaleX(-1);
 }
