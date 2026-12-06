@@ -55,7 +55,6 @@ export function createFollowUpPanel(send, findAuthor) {
 				return;
 			}
 			setAnswerQuote();
-			if (!form.contains(document.activeElement)) foldIfEmpty();
 		},
 	});
 	/** A passage the reader picked out, alongside or instead of the whole answer. */
@@ -64,14 +63,13 @@ export function createFollowUpPanel(send, findAuthor) {
 		className: "chat-chip is-active",
 		onclick: () => {
 			setPassage();
-			if (!form.contains(document.activeElement)) foldIfEmpty();
 		},
 	});
 	const close = el("button", {
 		type: "button",
 		className: "chat-close",
 		ariaLabel: "收起追问",
-		title: "收起追问（Esc）",
+		title: "收起追问",
 		innerHTML: CLOSE_ICON,
 		onclick: () => {
 			setExpanded(false);
@@ -96,7 +94,7 @@ export function createFollowUpPanel(send, findAuthor) {
 		el("div", { className: "chat-field" }, input, submit),
 		status,
 	);
-	/** The composer stays folded into this capsule until the reader wants to ask. */
+	/** The composer starts folded into this capsule; only the close button folds it again. */
 	const launch = el(
 		"button",
 		{ type: "button", className: "chat-launch", onclick: () => openComposer() },
@@ -163,22 +161,6 @@ export function createFollowUpPanel(send, findAuthor) {
 		setExpanded(true);
 		input.focus({ preventScroll: true });
 	}
-
-	/** Fold back into the capsule once the composer holds nothing. */
-	function foldIfEmpty() {
-		if (!input.value.trim() && !answerQuote && !passage) {
-			setError();
-			setExpanded(false);
-		}
-	}
-	form.addEventListener("focusout", (event) => {
-		if (!form.contains(event.relatedTarget)) foldIfEmpty();
-	});
-	form.addEventListener("keydown", (event) => {
-		if (event.key !== "Escape") return;
-		input.blur();
-		foldIfEmpty();
-	});
 
 	const answerLabel = (author) =>
 		`引用回答${author ? `：${author} 的回答` : ""}`;
@@ -437,7 +419,11 @@ export function createFollowUpPanel(send, findAuthor) {
 			drawnCount = undefined;
 			input.value = "";
 			restoreAttachments();
-			setExpanded(false);
+			// A question with a conversation opens ready to continue it; only the
+			// close button folds the composer.
+			setExpanded(
+				Boolean(chat?.turns?.length || chat?.pending || chat?.failed),
+			);
 			selectionAction.hidden = true;
 		}
 		shownChat = chat;
