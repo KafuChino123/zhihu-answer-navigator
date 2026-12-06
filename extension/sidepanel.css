@@ -260,7 +260,7 @@ details summary {
 }
 
 .follow-up-composer {
-	padding: 8px;
+	padding: 10px 12px 12px;
 	border: 1px solid #dce5f0;
 	border-radius: 20px;
 	background: #fff;
@@ -273,14 +273,19 @@ details summary {
 	display: flex;
 	align-items: center;
 	justify-content: flex-end;
-	gap: 6px;
-	margin-bottom: 4px;
+	min-width: 0;
+	gap: 8px;
+	padding: 0 2px;
+	margin-bottom: 8px;
 }
 
 .follow-up-collapse {
-	flex: 0 0 24px;
-	width: 24px;
-	height: 24px;
+	display: grid;
+	place-items: center;
+	box-sizing: border-box;
+	flex: 0 0 28px;
+	width: 28px;
+	height: 28px;
 	padding: 0;
 	border-radius: 50%;
 	background: #fff;
@@ -293,9 +298,9 @@ details summary {
 .follow-up-field {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) auto;
-	align-items: end;
-	gap: 6px;
-	padding: 5px 5px 5px 11px;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 6px 6px 12px;
 	border: 1px solid #d7e1ee;
 	border-radius: 15px;
 	background: #f7f9fc;
@@ -322,6 +327,8 @@ details summary {
 }
 
 .follow-up-send {
+	display: grid;
+	place-items: center;
 	width: 32px;
 	height: 32px;
 	padding: 0;
@@ -399,9 +406,12 @@ details summary {
 
 .follow-up-quote-current,
 .follow-up-focus {
+	box-sizing: border-box;
+	min-width: 0;
+	min-height: 28px;
 	margin-right: auto;
-	max-width: calc(100% - 30px);
-	padding: 2px 8px;
+	max-width: calc(100% - 36px);
+	padding: 3px 10px;
 	border-radius: 999px;
 	background: #edf4ff;
 	color: var(--blue-dark);
