@@ -1,7 +1,7 @@
 import { MAX_FOLLOW_UP_LENGTH, MAX_QUOTE_LENGTH } from "./core/follow-up.js";
 import { scrollWithRebound } from "./panel-scroll.js";
-import { el, renderCitations } from "./render.js";
-import { parseReply } from "./reply-text.js";
+import { el, renderCitations, renderStaleCitations } from "./render.js";
+import { parseReply, placeWebCitations } from "./reply-text.js";
 import { followUpKey } from "./session.js";
 
 /** Gap kept above a new question when the panel scrolls to it, clear of the settings button. */
@@ -14,11 +14,12 @@ const SEND_ICON = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" s
 /** @typedef {{ answerId: string, author?: string }} AnswerQuote A whole answer brought into the question. */
 /** @typedef {{ text: string, answerId?: string, author?: string }} Passage Text the reader picked out. */
 /** @typedef {{ answerId?: string, author?: string, quote?: Passage }} Attachments */
+/** @typedef {Attachments & { webSearch: boolean }} Asked What goes with the question. */
 
 /**
  * The follow-up conversation at the end of the results, and the composer docked
  * at the bottom of the panel.
- * @param {(entry: object, question: string, attachments: Attachments) => Promise<string | null>} send
+ * @param {(entry: object, question: string, asked: Asked) => Promise<string | null>} send
  *   Resolves to an error message, or null once the turn is under way.
  * @param {(answerId: string) => Promise<string | null>} findAuthor
  *   The author of an answer, read from the Zhihu page open in the tab.
@@ -65,6 +66,13 @@ export function createFollowUpPanel(send, findAuthor) {
 			setPassage();
 		},
 	});
+	/** Lets the reply search the web when the answers lack a fact; on for each new question. */
+	const webChip = el("button", {
+		type: "button",
+		className: "chat-chip",
+		textContent: "联网搜索",
+		onclick: () => setWebSearch(!webSearch),
+	});
 	const close = el("button", {
 		type: "button",
 		className: "chat-close",
@@ -79,7 +87,7 @@ export function createFollowUpPanel(send, findAuthor) {
 	const toolbar = el(
 		"div",
 		{ className: "chat-toolbar" },
-		el("div", { className: "chat-chips" }, answerChip, passageChip),
+		el("div", { className: "chat-chips" }, answerChip, passageChip, webChip),
 		close,
 	);
 	const status = el("p", {
@@ -138,6 +146,7 @@ export function createFollowUpPanel(send, findAuthor) {
 	/** @type {Passage | undefined} */
 	let passage;
 	let textSelection;
+	let webSearch = true;
 	/** Count changes to each attachment, so a late author lookup cannot replace a newer one. */
 	let answerVersion = 0;
 	let passageVersion = 0;
@@ -145,6 +154,8 @@ export function createFollowUpPanel(send, findAuthor) {
 	let sendingKey;
 	/** Turns drawn in the thread. Turns only append, so a streaming update redraws just the reply. */
 	let drawnCount;
+	/** The analysis the drawn turns' answer links were drawn against. */
+	let drawnAt;
 	let shownChat;
 	let pendingView;
 	/** Set when this panel sends a question; the panel scrolls to it once it shows. */
@@ -183,6 +194,16 @@ export function createFollowUpPanel(send, findAuthor) {
 		};
 		updateChips();
 	}
+
+	function setWebSearch(on) {
+		webSearch = on;
+		webChip.classList.toggle("is-active", on);
+		webChip.ariaPressed = String(on);
+		webChip.title = on
+			? "知乎回答答不了的事实问题，会联网补充并标出网页来源。点击关闭"
+			: "不联网搜索。点击开启";
+	}
+	setWebSearch(true);
 
 	/** @param {Attachments} [attachments] Clears both when omitted. */
 	function restoreAttachments({ answerId, author, quote } = {}) {
@@ -245,7 +266,8 @@ export function createFollowUpPanel(send, findAuthor) {
 		const element =
 			node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
 		const paragraph = element?.closest(
-			"#result :is(.excerpt, .points, .judgment, .chat-reply p)",
+			// Web supplements are not the reply: their text is never quoted as its own.
+			"#result :is(.excerpt, .points, .judgment, .chat-reply > p)",
 		);
 		if (!paragraph?.contains(range.endContainer)) return;
 		const origin = paragraph
@@ -313,8 +335,18 @@ export function createFollowUpPanel(send, findAuthor) {
 		);
 	}
 
-	function fillReply(body, text, { streaming = false, truncated = false }) {
-		if (!text.trim()) {
+	/**
+	 * @param {import("./reply-text.js").AnswerRef[]} cited The answers of the analysis the turn was asked of.
+	 * @param {boolean} linked Whether that analysis is the one shown, so its answer numbers can open answers.
+	 */
+	function fillReply(
+		body,
+		{ text, truncated = false, web },
+		streaming,
+		cited,
+		linked,
+	) {
+		if (!text.trim() && !web) {
 			body.replaceChildren(
 				el(
 					"span",
@@ -326,39 +358,115 @@ export function createFollowUpPanel(send, findAuthor) {
 			);
 			return;
 		}
-		const paragraphs = parseReply(text, answers.length).map((parts) =>
+		const paragraphs = parseReply(text, cited.length).map((parts) =>
 			el(
 				"p",
 				{},
 				...parts.map((part) =>
 					typeof part === "string"
 						? part
-						: renderCitations(
-								part.map((n) => answers[n - 1].id),
-								answers,
-							),
+						: linked
+							? renderCitations(
+									part.map((n) => cited[n - 1].id),
+									cited,
+								)
+							: renderStaleCitations(part),
 				),
 			),
 		);
-		if (streaming)
+		if (streaming && !web && paragraphs.length)
 			paragraphs.at(-1).append(el("span", { className: "chat-caret" }));
 		if (truncated) {
 			paragraphs.push(
 				el("p", { className: "chat-note" }, "回复较长，已在这里截断。"),
 			);
 		}
-		body.replaceChildren(...paragraphs);
+		body.replaceChildren(
+			...paragraphs,
+			...(web ? [webView(web, streaming)] : []),
+		);
 	}
 
-	function turnView(turn, streaming) {
+	/** A web page link; web pages don't change with a reanalysis. */
+	const pageLink = ({ url, title }, label) =>
+		el("a", { href: url, target: "_blank", rel: "noopener", title }, label);
+
+	/** What the web search added, set apart from the reply drawn from Zhihu. */
+	function webView(web, streaming) {
+		const { paragraphs, pages } = placeWebCitations(
+			web.text ?? "",
+			web.citations ?? [],
+		);
+		const body = paragraphs.map((parts) =>
+			el(
+				"p",
+				{},
+				...parts.map((part) =>
+					typeof part === "string"
+						? part
+						: el(
+								"sup",
+								{ className: "cites web-cites" },
+								...part.flatMap((n, index) => [
+									...(index ? [","] : []),
+									pageLink(pages[n - 1], `网${n}`),
+								]),
+							),
+				),
+			),
+		);
+		const notes = [
+			// The supplement shows only once its citations check out.
+			streaming && !web.text && !web.error
+				? web.queries.length
+					? `正在搜索：${web.queries.join("；")}`
+					: "正在联网搜索……"
+				: undefined,
+			web.error,
+			web.truncated ? "补充较长，已在这里截断。" : undefined,
+		].filter(Boolean);
+		return el(
+			"section",
+			{ className: "chat-web" },
+			el(
+				"p",
+				{ className: "chat-web-label" },
+				"联网补充",
+				el("span", {}, "来自网页搜索，不是知乎回答"),
+			),
+			...body,
+			...notes.map((note) => el("p", { className: "chat-note" }, note)),
+			...(pages.length
+				? [
+						el("p", { className: "chat-web-label" }, "参考网页"),
+						el(
+							"ol",
+							{ className: "chat-web-pages" },
+							...pages.map((page, index) =>
+								el(
+									"li",
+									{},
+									el("span", { className: "web-ref" }, `网${index + 1}`),
+									pageLink(page, page.title),
+									...(page.site ? [el("span", {}, page.site)] : []),
+								),
+							),
+						),
+					]
+				: []),
+		);
+	}
+
+	/** @param {boolean} reanalyzed Whether the turn follows turns asked of an earlier analysis. */
+	function turnView(turn, streaming, cited, reanalyzed, linked) {
 		const reply = el("div", { className: "chat-reply" });
-		fillReply(reply, turn.reply?.text ?? turn.text ?? "", {
-			streaming,
-			truncated: turn.reply?.truncated,
-		});
+		fillReply(reply, turn.reply ?? turn, streaming, cited, linked);
 		const view = el(
 			"li",
 			{ className: "chat-turn" },
+			...(reanalyzed
+				? [el("p", { className: "chat-divider" }, "以下追问基于重新分析的结果")]
+				: []),
 			userBubble(turn),
 			el(
 				"div",
@@ -384,16 +492,35 @@ export function createFollowUpPanel(send, findAuthor) {
 
 	function drawThread(chat) {
 		const turns = chat?.turns ?? [];
-		if (turns.length !== drawnCount) {
+		const shownAt = entry?.analyzedAt;
+		const view = (turn, previous, streaming) =>
+			turnView(
+				turn,
+				streaming,
+				chat.answers[turn.analyzedAt],
+				previous !== undefined && previous.analyzedAt !== turn.analyzedAt,
+				turn.analyzedAt === shownAt,
+			);
+		// A reanalysis turns the earlier turns' answer links off.
+		if (turns.length !== drawnCount || shownAt !== drawnAt) {
 			drawnCount = turns.length;
+			drawnAt = shownAt;
 			pendingView = undefined;
-			thread.replaceChildren(...turns.map((turn) => turnView(turn, false)));
+			thread.replaceChildren(
+				...turns.map((turn, index) => view(turn, turns[index - 1], false)),
+			);
 		}
 		if (chat?.pending) {
 			if (pendingView) {
-				fillReply(pendingView.reply, chat.pending.text, { streaming: true });
+				fillReply(
+					pendingView.reply,
+					chat.pending,
+					true,
+					chat.answers[chat.pending.analyzedAt],
+					chat.pending.analyzedAt === shownAt,
+				);
 			} else {
-				pendingView = turnView(chat.pending, true);
+				pendingView = view(chat.pending, turns.at(-1), true);
 				thread.append(pendingView);
 				if (scrollToNew === key) {
 					scrollToNew = undefined;
@@ -416,7 +543,7 @@ export function createFollowUpPanel(send, findAuthor) {
 	function render(nextEntry, chat, busy = false, answer) {
 		const nextKey =
 			nextEntry?.result.provenance === "live"
-				? followUpKey(nextEntry)
+				? followUpKey(nextEntry.questionId)
 				: undefined;
 		entry = nextEntry;
 		answers = nextEntry?.result.answers ?? [];
@@ -429,6 +556,7 @@ export function createFollowUpPanel(send, findAuthor) {
 			drawnCount = undefined;
 			input.value = "";
 			restoreAttachments();
+			setWebSearch(true);
 			// A question with a conversation opens ready to continue it; only the
 			// close button folds the composer.
 			setExpanded(
@@ -443,6 +571,7 @@ export function createFollowUpPanel(send, findAuthor) {
 		if (chat?.failed && !input.value) {
 			input.value = chat.failed.question;
 			restoreAttachments(chat.failed);
+			setWebSearch(chat.failed.webSearch ?? true);
 			setExpanded(true);
 		}
 		setDisabled();
@@ -463,11 +592,12 @@ export function createFollowUpPanel(send, findAuthor) {
 		const question = input.value.trim();
 		if (!key || !question || submit.disabled) return;
 		const targetKey = key;
-		/** @type {Attachments} */
-		const attachments = {
+		/** @type {Asked} */
+		const asked = {
 			answerId: answerQuote?.answerId,
 			author: answerQuote?.author,
 			quote: passage,
+			webSearch,
 		};
 		sendingKey = targetKey;
 		scrollToNew = targetKey;
@@ -477,7 +607,7 @@ export function createFollowUpPanel(send, findAuthor) {
 		setDisabled();
 		let error;
 		try {
-			error = await send(entry, question, attachments);
+			error = await send(entry, question, asked);
 		} catch (cause) {
 			error = cause.message;
 		} finally {
@@ -486,7 +616,8 @@ export function createFollowUpPanel(send, findAuthor) {
 		if (error && key === targetKey) {
 			scrollToNew = undefined;
 			input.value = question;
-			restoreAttachments(attachments);
+			restoreAttachments(asked);
+			setWebSearch(asked.webSearch);
 			setError(error);
 			setExpanded(true);
 		}

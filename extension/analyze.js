@@ -9,6 +9,7 @@ import { DEFAULT_MODEL, DEFAULT_REASONING_EFFORT } from "./core/model.js";
 import { analyzeSample, createAnalyzer, runAnalysis } from "./core/pipeline.js";
 import { STORY_TASKS } from "./core/story.js";
 import { judgeSuitability } from "./core/suitability.js";
+import { renumberTurn } from "./reply-text.js";
 import {
 	ANALYSIS,
 	ERROR,
@@ -32,12 +33,9 @@ const ready = store.get(null).then(async (items) => {
 	const interrupted = Object.fromEntries(
 		Object.entries(items)
 			.filter(([key, chat]) => key.startsWith(FOLLOW_UP) && chat.pending)
-			.map(([key, chat]) => [
+			.map(([key, { pending, ...chat }]) => [
 				key,
-				{
-					turns: chat.turns,
-					failed: { ...chat.pending, message: "追问被中断，请重试。" },
-				},
+				{ ...chat, failed: { ...pending, message: "追问被中断，请重试。" } },
 			]),
 	);
 	for (const id of ids) interrupted[ERROR + id] = "分析被中断，请重试。";
@@ -113,8 +111,9 @@ export async function followUp({
 	answerId,
 	quote,
 	author,
+	webSearch,
 }) {
-	const key = followUpKey({ questionId, analyzedAt });
+	const key = followUpKey(questionId);
 	if (running.has(key)) return;
 	running.add(key);
 	try {
@@ -133,45 +132,84 @@ export async function followUp({
 		}
 
 		const turns = chat?.turns ?? [];
+		const current = entry.result.answers;
+		// Earlier analyses' answers stay only while a turn still cites them.
+		const answers = Object.fromEntries([
+			...turns.map((turn) => [turn.analyzedAt, chat.answers[turn.analyzedAt]]),
+			[
+				analyzedAt,
+				current.map(({ id, url, excerpt }) => ({ id, url, excerpt })),
+			],
+		]);
 		// Authors only label the quotes for the reader; the model never sees them.
-		const asked = { question, answerId, author, quote };
-		const save = (text) =>
-			store.set({ [key]: { turns, pending: { ...asked, text } } });
+		const asked = { question, answerId, author, quote, webSearch, analyzedAt };
+		const save = (text, web) =>
+			store.set({
+				[key]: { turns, answers, pending: { ...asked, text, web } },
+			});
 		await save("");
 		try {
 			const request = {
 				questionId,
 				analyzedAt,
 				...asked,
-				turns: turns.slice(-FOLLOW_UP_HISTORY),
+				// Turns from before a reanalysis are put in the current analysis's numbering.
+				turns: turns
+					.slice(-FOLLOW_UP_HISTORY)
+					.map((turn) =>
+						turn.analyzedAt === analyzedAt
+							? turn
+							: renumberTurn(turn, answers[turn.analyzedAt], current),
+					),
 			};
 			const events = entry.ownKeys
 				? await streamWithOwnKey(entry.result, request)
 				: streamHosted(request);
 			let text = "";
 			let truncated = false;
+			/** The searches run, then the cited supplement or why there is none. */
+			let web;
 			let savedAt = 0;
 			for await (const event of events) {
-				if (event.type === "done") {
-					truncated = event.truncated;
-					continue;
+				switch (event.type) {
+					case "delta":
+						text += event.text;
+						break;
+					case "search":
+						web ??= { queries: [] };
+						web.queries.push(...event.queries);
+						break;
+					case "web_done":
+						web.text = event.text;
+						web.citations = event.citations;
+						web.truncated = event.truncated;
+						break;
+					case "web_failed":
+						web.error = event.message;
+						break;
+					case "done":
+						truncated = event.truncated;
+						break;
 				}
-				text += event.text;
 				if (Date.now() - savedAt >= PROGRESS_INTERVAL_MS) {
 					savedAt = Date.now();
-					await save(text);
+					await save(text, web);
 				}
 			}
 			text = text.trim();
-			if (!text) throw new Error("模型没有返回回复，请重试。");
+			// The supplement keeps its spacing: citation offsets count from its start.
+			if (!text && !web?.text?.trim()) {
+				throw new Error(web?.error ?? "模型没有返回回复，请重试。");
+			}
 			await store.set({
 				[key]: {
-					turns: [...turns, { ...asked, reply: { text, truncated } }],
+					turns: [...turns, { ...asked, reply: { text, truncated, web } }],
+					answers,
 				},
 			});
 		} catch (error) {
 			await store.set({
-				[key]: { turns, failed: { ...asked, message: error.message } },
+				[key]: { turns, answers, failed: { ...asked, message: error.message } },
 			});
 		}
 	} finally {

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { askFollowUp } from "../extension/core/follow-up.js";
 import { analyzeAnswers } from "../extension/core/model.js";
+import { collect, streamed } from "./sse.js";
 
 const options = { apiKey: "k", model: "m", reasoningEffort: "none" };
 const realFetch = globalThis.fetch;
@@ -65,36 +66,6 @@ const followUpRequest = {
 	],
 };
 
-/** A DeepSeek SSE body: content deltas, then a finish reason. */
-const streamed = (deltas, finishReason = "stop") => {
-	const chunk = (delta, finish_reason = null) =>
-		`data: ${JSON.stringify({ choices: [{ delta, finish_reason }] })}\n\n`;
-	const events = [
-		...deltas.map((content) => chunk({ content })),
-		chunk({}, finishReason),
-		"data: [DONE]\n\n",
-	];
-	// Split across reads so lines arrive in pieces.
-	const text = events.join("");
-	const pieces = [text.slice(0, 17), text.slice(17, 60), text.slice(60)];
-	return new Response(
-		new ReadableStream({
-			start(controller) {
-				for (const piece of pieces) {
-					controller.enqueue(new TextEncoder().encode(piece));
-				}
-				controller.close();
-			},
-		}),
-	);
-};
-
-const collect = async (events) => {
-	const all = [];
-	for await (const event of events) all.push(event);
-	return all;
-};
-
 test("streams a reply to the follow-up from numbered excerpts and history", async () => {
 	let sent;
 	globalThis.fetch = async (_url, { body }) => {
@@ -137,11 +108,17 @@ test("marks a reply cut off by the token limit as truncated", async () => {
 });
 
 test("fails a reply the model stopped for another reason", async () => {
-	globalThis.fetch = async () => streamed(["部分"], "content_filter");
-	await assert.rejects(
-		collect(askFollowUp(options, followUpAnalysis, followUpRequest)),
-		{ code: "model_invalid" },
-	);
+	for (const [reason, code] of [
+		["content_filter", "model_filtered"],
+		["insufficient_system_resource", "model_invalid"],
+	]) {
+		globalThis.fetch = async () => streamed(["部分"], reason);
+		await assert.rejects(
+			collect(askFollowUp(options, followUpAnalysis, followUpRequest)),
+			{ code },
+			reason,
+		);
+	}
 });
 
 test("rejects a quoted answer or passage from outside the analysis before calling the model", async () => {
