@@ -60,6 +60,8 @@ let refreshSeq = 0;
 let openedOn;
 /** A question sent for analysis that the background has not marked pending yet. */
 let starting;
+/** Set when the active tab moves on, until the panel shows the new page or closes. */
+let switching = false;
 const followUp = createFollowUpPanel(
 	(entry, question, selection) =>
 		chrome.runtime.sendMessage({
@@ -84,11 +86,14 @@ const reading = createReadingPanel({
 });
 resultEl.before(reading.section);
 
-/** Show the active tab's question. Resolves to false if a newer call took over. */
+/**
+ * Show the active tab's question. While the panel follows the tab to another
+ * page, close it instead of showing a page that has none.
+ */
 async function refresh() {
 	const seq = ++refreshSeq;
 	const [tab] = await chrome.tabs.query({ active: true, windowId });
-	if (seq !== refreshSeq) return false;
+	if (seq !== refreshSeq) return;
 	activeTab = tab;
 	const url = tab?.pendingUrl ?? tab?.url;
 	const id = parseQuestionId(url);
@@ -96,9 +101,12 @@ async function refresh() {
 		? { id, answerId: parseAnswerId(url), title: cleanQuestionTitle(tab.title) }
 		: null;
 	if (openedOn === undefined) openedOn = current?.id ?? null;
+	if (switching && !current) {
+		await chrome.sidePanel.close({ windowId });
+		return;
+	}
 	autoAnalyze(tab);
 	render();
-	return true;
 }
 
 /**
@@ -119,10 +127,14 @@ function autoAnalyze(tab) {
 
 /**
  * Follow the active tab to another page, and close when it is not a question
- * page. The prompt on question pages offers to reopen the panel.
+ * page. The prompt on question pages offers to reopen the panel. The panel
+ * blanks until it knows the new page, so the last tab's question never shows
+ * over another page.
  */
-async function follow() {
-	if ((await refresh()) && !current) await chrome.sidePanel.close({ windowId });
+function follow() {
+	switching = true;
+	document.body.classList.add("switching");
+	return refresh();
 }
 
 /** The background worker runs the analysis, so closing the panel keeps it going. */
@@ -136,6 +148,8 @@ function analyze() {
 }
 
 function render() {
+	switching = false;
+	document.body.classList.remove("switching");
 	renderCurrent();
 	renderHistory();
 }

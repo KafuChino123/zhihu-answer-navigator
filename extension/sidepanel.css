@@ -5,6 +5,11 @@ html {
 	scroll-padding-bottom: var(--follow-up-clearance, 0px);
 }
 
+/* Between tabs, until the panel knows the new page. */
+body.switching {
+	visibility: hidden;
+}
+
 main {
 	padding: 16px 16px calc(16px + var(--follow-up-clearance, 0px));
 	display: grid;
