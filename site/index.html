@@ -10,63 +10,64 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700;900&family=Noto+Sans+SC:wght@400..800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="intro/hero.css">
+<script src="intro/hero.js" defer></script>
 </head>
 <body>
 
 <a class="skip-link" href="#content">跳到主要内容</a>
-<header id="top">
+<header class="site-header" id="top">
 	<div class="nav-shell">
 		<nav class="wrap site-nav" aria-label="主导航">
-			<a class="logo" href="#top"><img src="shanzhu.png" alt="" width="42" height="42">山竹</a>
+			<a class="logo" href="#top">
+				<img src="shanzhu.png" alt="" width="52" height="52">
+				<span class="logo-name"><b>山竹</b><small>知乎观点导航</small></span>
+			</a>
 			<div class="nav-links">
 				<a href="#features">功能</a>
-				<a href="#try">在线体验</a>
 				<a href="https://github.com/KafuChino123/zhihu-answer-navigator">GitHub</a>
-				<a class="nav-download" href="#download">下载安装</a>
 			</div>
 		</nav>
 	</div>
-	<div class="hero">
-		<div class="hero-stage">
-			<div class="wrap hero-grid">
-				<div class="intro">
-					<p class="hero-eyebrow">山竹 · 知乎观点导航</p>
-					<h1>一道题，<span>读出几面。</span></h1>
-					<p class="lede">在知乎问题页打开山竹，把回答按观点分组，看清各方的理由和适用条件。顺着引用读回原文，也能带着一条回答继续问。</p>
-					<div class="cta">
-						<a class="btn main" href="#download">下载插件<span class="btn-arrow" aria-hidden="true">↓</span></a>
-						<a class="btn ghost" href="#try">在线体验<span class="btn-arrow" aria-hidden="true">↗</span></a>
-					</div>
-					<p class="note">适用于 Chrome 和 Edge · 免费开源</p>
-				</div>
 
-				<figure class="shot">
-					<div class="browser" role="img" aria-label="山竹侧栏示例，展示买房问题的 AI 综合判断和三组回答">
-						<div class="bar"><i></i><i></i><i></i><span class="url">zhihu.com/question/386853553</span></div>
-						<div class="page">
-							<div class="zh">
-								<h2>年轻人还有必要买房吗？</h2>
-								<span class="sub">5,875 个回答 · 默认排序</span>
-								<div class="ans"><div class="who"><span class="ava" style="background:linear-gradient(135deg,#ffcf8a,#f08a5d)"></span><b>答主甲</b></div><div class="ln" style="width:95%"></div><div class="ln" style="width:88%"></div><div class="ln" style="width:62%"></div></div>
-								<div class="ans"><div class="who"><span class="ava" style="background:linear-gradient(135deg,#a8d5ff,#5b8def)"></span><b>答主乙</b></div><div class="ln" style="width:90%"></div><div class="ln" style="width:72%"></div></div>
-							</div>
-							<aside class="side">
-								<div class="side-h"><img src="shanzhu.png" alt="" width="26" height="26">山竹<small>知乎观点导航</small></div>
-								<div class="judge">
-									<div class="jh"><img class="mk" src="shanzhu.png" alt="">AI 综合判断<span class="tag">视情况而定</span></div>
-									<span>要不要买，取决于你更想保住换工作、歇一阵的余地<sup>[3]</sup>，还是眼下有孩子入学这类具体的家庭需要<sup>[7]</sup>。</span>
-								</div>
-								<span class="gtitle">本次分析 30 条回答，分成 3 组</span>
-								<div class="grp"><b>工作和时间的自主权</b><div class="meter"><span><i style="width:40%"></i></span>12 条</div><div class="acts"><span>查看原回答</span><span class="read">先别看原文</span></div></div>
-								<div class="grp"><b>孩子入学与家庭安排</b><div class="meter"><span><i style="width:30%"></i></span>9 条</div><div class="acts"><span>查看原回答</span><span class="read">先别看原文</span></div></div>
-								<div class="grp"><b>租住成本和房产价值</b><div class="meter"><span><i style="width:23%"></i></span>7 条</div><div class="acts"><span>查看原回答</span><span class="read">先别看原文</span></div></div>
-							</aside>
-						</div>
+	<div class="wrap hero">
+		<figure class="hero-scene" role="img" aria-label="白狐狸从知乎蓝盒跳进山竹壳，提起灯笼找出回答卡片">
+			<img class="hero-poster" src="intro/lantern-scene.webp" width="1280" height="853" alt="" fetchpriority="high">
+			<template id="intro-actors">
+				<div class="intro-actors" aria-hidden="true">
+					<div class="intro-box">
+						<span class="box-shadow"></span>
+						<span class="box-side"></span>
+						<span class="box-opening"></span>
+						<span class="box-face" lang="zh-CN">知乎</span>
+						<span class="box-lid"></span>
+						<span class="box-ears"></span>
 					</div>
-					<figcaption class="sample">示意画面 · 实际分组和条数以分析结果为准</figcaption>
-				</figure>
+					<div class="intro-shell">
+						<img src="intro/empty-shell.webp" width="800" height="800" alt="">
+						<img class="intro-seated" src="intro/fox-in-shell.webp" width="800" height="800" alt="">
+					</div>
+					<img class="intro-fox" src="intro/jumping-fox.webp" width="590" height="393" alt="">
+					<div class="intro-answers">
+						<span class="intro-answer-picked"></span>
+						<img src="intro/answers.webp" width="515" height="410" alt="">
+					</div>
+					<div class="intro-lantern">
+						<img src="intro/lantern.webp" width="213" height="332" alt="">
+					</div>
+				</div>
+			</template>
+		</figure>
+
+		<div class="hero-copy">
+			<h1><span>一道题，</span><span>也值得多看几面。</span></h1>
+			<div class="cta">
+				<a class="btn main" href="#try">在线体验</a>
+				<a class="btn ghost" href="#download">下载插件</a>
 			</div>
 		</div>
+
+		<button class="hero-replay" type="button" aria-label="重播首屏动画" title="重播首屏动画" hidden><span aria-hidden="true">↻</span></button>
 	</div>
 </header>
 
@@ -82,7 +83,7 @@
 	<section class="band" id="features">
 		<div class="wrap">
 			<div class="sec-h">
-				<h2 class="serif">同一道题，值得多看几面。</h2>
+				<h2 class="serif">看清分歧，读回原文</h2>
 				<p>刷完前几条，你可能只记得一句「买」或「别买」。那个和你处境很像的答主，也许还在后面。</p>
 			</div>
 
