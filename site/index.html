@@ -223,6 +223,16 @@ nav .links a:hover{color:var(--accent)}
 .d-send:disabled{opacity:.6;cursor:default}
 .card sup.cite{margin-left:2px;padding:0 4px;border-radius:4px;background:#e3edfd;color:#1772f6;font-size:10.5px}
 .webbox p{font-size:13px;line-height:1.7}
+.hist{gap:10px}
+.hist-h{display:grid;gap:2px}
+.hist-h small{color:#8590a6;font-size:12px}
+.hist ol{display:grid;gap:6px}
+.hist li{display:grid;gap:2px;padding:8px 10px;border-radius:8px;background:#f7f8fa}
+.hist li.cur{background:#eef4ff;box-shadow:inset 3px 0 0 #1772f6}
+.hist li b{font-size:13.5px}
+.hist li small{color:#8590a6;font-size:11.5px}
+.folders{display:flex;flex-wrap:wrap;gap:6px}
+.folders span{padding:3px 10px;border-radius:12px;border:1px solid #dfe4ea;font-size:12px;color:#5c6b7f}
 .composer-mock{display:flex;justify-content:space-between;align-items:center;border:1px solid #dfe2e7;border-radius:18px;padding:6px 6px 6px 14px;color:#8590a6;font-size:13px}
 .composer-mock em{font-style:normal;padding:2px 10px;border-radius:12px;background:#eef4ff;color:#1772f6;font-size:12px}
 .demo .more{margin-top:18px;color:var(--mute)}
@@ -397,7 +407,32 @@ footer .links{display:flex;flex-direction:column;gap:6px;text-align:right}
 					</div>
 				</div>
 			</div>
-			<p style="margin-top:20px;color:var(--mute);font-size:13px">以上画面为示意，答主和内容为虚构。</p>
+			<div class="feature flip" id="account">
+				<div>
+					<span class="kicker">连接知乎 · 分析记录</span>
+					<h3 class="serif">分析过的题，下次还找得到</h3>
+					<p>点侧栏顶部的时钟按钮看「分析记录」；连上知乎账号，记录就跟着账号走，收藏夹里的问题也能直接拿来分析。</p>
+					<ul class="points">
+						<li><div><b>分析记录</b><span>正在分析的排在最前，其余按时间倒序；每条标着题型、时间和追问了几次。点一下回到那道题，「返回当前问题」回到刚才读到的位置。</span></div></li>
+						<li><div><b>连接知乎，换了浏览器会话也不丢</b><span>不连接时，记录只留在这次浏览器会话里。连接后，分析和追问对话都保存到你的账号，重新打开浏览器还能接着看。</span></div></li>
+						<li><div><b>从收藏夹里挑题</b><span>连接后自动列出你的知乎收藏夹，点收藏里的问题，在当前标签页打开并分析；收藏的单条回答和文章暂不支持分析。</span></div></li>
+						<li><div><b>走知乎官方授权</b><span>连接时跳到知乎的授权页，山竹拿不到你的密码；随时可以在账号面板里退出。</span></div></li>
+					</ul>
+				</div>
+				<div class="fig" aria-hidden="true">
+					<div class="card hist">
+						<div class="hist-h"><b>分析记录</b><small>分析和追问会保存到你的知乎账号。</small></div>
+						<ol>
+							<li class="cur"><b>年轻人还有必要买房吗？</b><small>立场分歧 · 今天 20:41 · 2 条追问 · 当前问题</small></li>
+							<li><b>第一台相机买什么好？</b><small>推荐清单 · 今天 19:05</small></li>
+							<li><b>研究生要不要换导师？</b><small>亲历体验 · 12月6日 · 4 条追问</small></li>
+						</ol>
+						<div class="hist-h"><b>我的收藏</b><small>已连接知乎</small></div>
+						<div class="folders"><span>想买的东西 · 23</span><span>读研那些事 · 11</span><span>默认收藏夹 · 58</span></div>
+					</div>
+				</div>
+			</div>
+			<p style="margin-top:20px;color:var(--mute);font-size:13px">以上画面为示意，答主、问题和内容为虚构。</p>
 		</div>
 	</section>
 
@@ -428,7 +463,6 @@ footer .links{display:flex;flex-direction:column;gap:6px;text-align:right}
 			<ul class="types">
 				<li><em>跟着你走</em><b>换题，侧栏跟着换</b><span>在知乎里点进别的问题，侧栏跟着切过去；离开问题页就自己收起。</span></li>
 				<li><em>不会丢</em><b>结果按题保存</b><span>切标签页、换题再回来，分析结果、展开的分组和读到的位置都还在。</span></li>
-				<li><em>回头看</em><b>本次浏览分析过的问题</b><span>侧栏里列着这次打开浏览器后分析过的题，点一下回去。</span></li>
 				<li><em>重新分析</em><b>不满意就再分一次</b><span>用同一批回答让 AI 重新整理；没成功的话，原来的结果保留不动。</span></li>
 				<li><em>省额度</em><b>自动分析可以关</b><span>设置成「仅在打开侧栏时分析」，换题时等你点了才分析。</span></li>
 				<li><em>看得舒服</em><b>侧栏字号可调</b><span>在设置的「显示」里调大调小，随时恢复默认。</span></li>
@@ -492,7 +526,7 @@ footer .links{display:flex;flex-direction:column;gap:6px;text-align:right}
 			<ul class="rules">
 				<li><h3>每个要点都有出处</h3><p>分组理由附回答编号，程序会核对引用确实来自本次分析的回答；揭晓的结局也配着原回答里的原句。</p></li>
 				<li><h3>揭晓之前不剧透</h3><p>在「先别看原文」里回答你提问的 AI，只拿到作者做决定前的处境和事实，看不到结局。</p></li>
-				<li><h3>不碰你的账号</h3><p>「先别看原文」用你已登录的知乎在浏览器里读取回答正文，插件不读取也不上传你的密码或 cookie。</p></li>
+				<li><h3>不碰你的密码</h3><p>「先别看原文」用你已登录的知乎在浏览器里读取回答正文，插件不读取也不上传你的密码或 cookie；连接知乎走的是知乎官方授权。</p></li>
 			</ul>
 		</div>
 	</section>
@@ -508,7 +542,8 @@ footer .links{display:flex;flex-direction:column;gap:6px;text-align:right}
 					<dt>浏览器</dt><dd>Chrome 或 Edge，142 及以上</dd>
 					<dt>分析服务</dt><dd>默认使用团队部署的服务，不用填密钥；也可以在设置里填自己的知乎开放平台 Access Secret 和 DeepSeek API Key</dd>
 					<dt>先别看原文</dt><dd>需要在浏览器里登录知乎</dd>
-					<dt>数据去向</dt><dd>用于分析的回答文字会发给 DeepSeek，或经由团队的分析服务</dd>
+					<dt>数据去向</dt><dd>用于分析的回答文字会发给 DeepSeek，或经由团队的分析服务；连接知乎后，你的分析和追问记录保存在团队的服务器上</dd>
+					<dt>连接知乎</dt><dd>可选；用来保存分析记录、浏览收藏夹</dd>
 				</dl>
 			</div>
 
