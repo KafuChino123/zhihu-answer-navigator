@@ -1,17 +1,17 @@
 import { createAccountPanel } from "./account-panel.js";
 import { createFollowUpPanel } from "./follow-up-panel.js";
+import { createHistoryPanel, formatWhen } from "./history-panel.js";
 import {
 	cleanQuestionTitle,
 	parseAnswerId,
 	parseQuestionId,
 } from "./question.js";
 import { createReadingPanel } from "./reading-panel.js";
-import { el, renderAnalysis, typeLabel } from "./render.js";
+import { el, renderAnalysis } from "./render.js";
 import {
 	ANALYSIS,
 	ERROR,
 	followUpKey,
-	idsUnder,
 	PAGE_QUOTE,
 	PENDING,
 	READING,
@@ -41,8 +41,6 @@ const analyzeButton = document.getElementById("analyze");
 const analyzedAtEl = document.getElementById("analyzed-at");
 const statusEl = document.getElementById("status");
 const resultEl = document.getElementById("result");
-const historyEl = document.getElementById("history");
-const historyList = document.getElementById("history-list");
 
 /**
  * Mirror of chrome.storage.session (see session.js). It outlives the panel, so
@@ -97,6 +95,11 @@ createAccountPanel((url, analyzable) => {
 	awayFrom.delete(activeTab.id);
 	favoriteTab = analyzable ? activeTab.id : undefined;
 	chrome.tabs.update(activeTab.id, { url });
+});
+const history = createHistoryPanel({
+	store,
+	currentId: () => current?.id,
+	open: openQuestion,
 });
 
 /**
@@ -194,7 +197,7 @@ function analyze() {
 
 function render() {
 	renderCurrent();
-	renderHistory();
+	history.render();
 }
 
 function renderCurrent() {
@@ -241,7 +244,7 @@ function renderCurrent() {
 			? "重试"
 			: "分析这个问题";
 	analyzedAtEl.textContent =
-		entry && !busy ? `分析于 ${formatTime(entry.analyzedAt)}` : "";
+		entry && !busy ? `分析于 ${formatWhen(entry.analyzedAt)}` : "";
 	if (busy) {
 		setStatus("正在读取回答摘要并分析……");
 	} else {
@@ -324,54 +327,6 @@ function restoreView({ scrollTop, open }) {
 	document.scrollingElement.scrollTop = scrollTop;
 }
 
-function renderHistory() {
-	const ids = new Set([
-		...idsUnder(store, PENDING),
-		...idsUnder(store, ANALYSIS),
-	]);
-	ids.delete(current?.id);
-	const items = [...ids]
-		.map((id) => ({
-			id,
-			entry: store[ANALYSIS + id],
-			busy: PENDING + id in store,
-		}))
-		.sort(
-			(a, b) =>
-				b.busy - a.busy ||
-				(b.entry?.analyzedAt ?? 0) - (a.entry?.analyzedAt ?? 0),
-		);
-	historyEl.hidden = items.length === 0;
-	historyList.replaceChildren(
-		...items.map(({ id, entry, busy }) =>
-			el(
-				"li",
-				{},
-				el(
-					"button",
-					{
-						type: "button",
-						className: "history-item",
-						onclick: () => openQuestion(id),
-					},
-					el(
-						"span",
-						{ className: "history-title" },
-						entry?.title ?? store[PENDING + id]?.title ?? `问题 ${id}`,
-					),
-					el(
-						"span",
-						{ className: "history-meta" },
-						busy
-							? "分析中……"
-							: `${typeLabel(entry.result.type)} · ${formatTime(entry.analyzedAt)}`,
-					),
-				),
-			),
-		),
-	);
-}
-
 /** Focus a tab already showing the question, or open one. */
 async function openQuestion(id) {
 	const url = `https://www.zhihu.com/question/${id}`;
@@ -414,12 +369,6 @@ function setStatus(message, isError = false) {
 	statusEl.textContent = message ?? "";
 	statusEl.classList.toggle("error", isError);
 }
-
-const formatTime = (time) =>
-	new Date(time).toLocaleTimeString("zh-CN", {
-		hour: "2-digit",
-		minute: "2-digit",
-	});
 
 chrome.storage.session.onChanged.addListener((changes) => {
 	const keys = Object.keys(changes);

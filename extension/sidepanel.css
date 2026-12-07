@@ -630,30 +630,34 @@ details summary {
 	box-shadow: 0 3px 10px #152f5140;
 }
 
-.history {
-	border-top: 1px solid var(--line);
-	padding-top: 8px;
+.history-note,
+.history-empty {
+	margin: 0 0 8px;
+	color: var(--muted);
+	font-size: calc(12rem / 14);
 }
 
-.history ul {
-	margin: 6px 0 0;
+.history-list {
+	margin: 0;
 	padding: 0;
 	list-style: none;
 	display: grid;
-	gap: 4px;
+	gap: 2px;
 }
 
 .history-item {
 	display: grid;
+	gap: 2px;
 	width: 100%;
-	padding: 6px 8px;
-	border-radius: 4px;
+	padding: 8px;
+	border-radius: 8px;
 	background: transparent;
 	color: var(--text);
 	text-align: left;
 }
 
-.history-item:hover {
+.history-item:hover,
+.history-item[aria-current] {
 	background: var(--surface);
 }
 
@@ -682,12 +686,21 @@ details summary {
 	box-shadow: 0 1px 4px rgb(21 47 81 / 0.12);
 }
 
-.account-button {
+.account-button,
+.history-button {
 	position: fixed;
 	top: 8px;
-	right: 44px;
 	z-index: 3;
 	background: rgb(255 255 255 / 0.9);
+}
+
+/* Right to left: settings, 分析记录, account. */
+.history-button {
+	right: 44px;
+}
+
+.account-button {
+	right: 80px;
 }
 
 .account-button img {
@@ -707,7 +720,7 @@ details summary {
 	content: "";
 }
 
-.account-dialog {
+.panel-dialog {
 	width: min(360px, calc(100vw - 32px));
 	max-height: min(70vh, 600px);
 	padding: 0 16px 16px;
@@ -716,21 +729,21 @@ details summary {
 	box-shadow: 0 8px 32px rgb(0 0 0 / 0.2);
 }
 
-.account-dialog::backdrop {
+.panel-dialog::backdrop {
 	background: rgb(0 0 0 / 0.3);
 }
-.account-dialog-header,
+.panel-dialog-header,
 .account-profile,
 .account-section-title {
 	display: flex;
 	align-items: center;
 	gap: 12px;
 }
-.account-dialog-header {
+.panel-dialog-header {
 	justify-content: space-between;
 	padding: 8px 0;
 }
-.account-dialog-header h2,
+.panel-dialog-header h2,
 .account-section-title h3 {
 	margin: 0;
 	font-size: calc(15rem / 14);
@@ -1091,7 +1104,7 @@ details summary {
 	gap: 6px;
 	align-items: center;
 	min-height: 24px;
-	padding-right: 32px;
+	padding-right: 108px;
 	font-weight: 600;
 }
 
@@ -1105,9 +1118,9 @@ details summary {
 	font-weight: 400;
 }
 
-/* Without the brand row, the question heads the panel beside the gear. */
+/* Without the brand row, the question heads the panel beside the header buttons. */
 .brand[hidden] + .question {
-	padding-right: 72px;
+	padding-right: 108px;
 }
 
 .ai-mark {
