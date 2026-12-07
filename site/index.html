@@ -3,343 +3,84 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>知乎观点导航——山竹</title>
+<title>山竹 · 知乎观点导航</title>
+<meta name="description" content="山竹在知乎问题页把回答按观点分组，附上各方的理由、适用条件和原文引用。可以在线体验，也可以下载安装到 Chrome 或 Edge。">
 <link rel="icon" href="shanzhu.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700;900&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
-<style>
-/* VOICE occasion: a hackathon product site, warm and clear, made for readers of Zhihu
-   IDEA a mangosteen opened into segments: one question, several views, each worth a look
-   PICTURE the real side panel beside a Zhihu question, its groups as segments; later the 先别看原文 card
-   COLOUR Zhihu's own page: grey #f6f6f6 ground, white cards, dark ink, Zhihu blue only for actions and links; the mangosteen purple lives only in the 山竹 icon
-   TYPE Noto Serif SC 900 for names and titles, Noto Sans SC for text
-   LAYOUT laptop: name and lede across the top, browser picture full width below; phone: name, picture, buttons */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1420);--ink:light-dark(#191b1f,#eef1f6);--mute:light-dark(#5e6673,#a3acba);--line:light-dark(#ebeced,#273042);--brand:light-dark(#0a66e8,#0d2f63);--brand-2:light-dark(#0e5ac7,#7fb2ff);--accent:light-dark(#0e5ac7,#7fb2ff);--accent-soft:light-dark(#eaf2ff,#14223a);--cream:light-dark(#f6f6f6,#151b27);--soft:light-dark(#f0f5fd,#131c2c);--blue:#1772f6}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:24px}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;overflow-x:clip}
-a{color:inherit}
-h1,h2,h3,h4,p,ol,ul,dl{margin:0}
-ol,ul{padding:0;list-style:none}
-img{max-width:100%}
-.wrap{max-width:1180px;margin:0 auto}
-.band{padding-block:clamp(40px,6vw,88px);padding-inline:max(5vw,16px)}
-.serif{font-family:"Noto Serif SC","Songti SC",serif}
-.btn{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 22px;border-radius:23px;border:0;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}
-.btn:focus-visible,.tab:focus-visible,.copy:focus-visible,nav a:focus-visible{outline:3px solid #8db8f5;outline-offset:2px}
-.btn.main{background:#1772f6;color:#fff}
-.btn.main:hover{background:#0e5ac7}
-.btn.ghost{color:var(--accent);background:var(--bg);box-shadow:inset 0 0 0 1px #8db8f5}
-.btn.ghost:hover{box-shadow:inset 0 0 0 1px #1772f6;background:var(--accent-soft)}
-
-/* Hero */
-.hero{background:var(--cream);padding-top:14px;padding-bottom:0}
-nav{display:flex;align-items:center;gap:16px 24px;flex-wrap:wrap;padding-bottom:clamp(20px,3vw,36px)}
-.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;text-decoration:none}
-.logo img{width:36px;height:36px}
-nav .links{display:flex;gap:22px;margin-left:auto;flex-wrap:wrap}
-nav .links a{text-decoration:none;color:var(--mute);font-size:15px}
-nav .links a:hover{color:var(--accent)}
-.intro{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px clamp(20px,3vw,40px);align-items:center;padding-bottom:clamp(24px,3vw,36px)}
-.badge{width:clamp(96px,11vw,136px);height:auto;filter:drop-shadow(0 8px 14px rgba(40,20,60,.18))}
-.intro h1{font-size:clamp(34px,4.6vw,56px);line-height:1.12;font-weight:900;letter-spacing:-.01em}
-.intro h1 .dash{color:var(--mute);font-weight:400}
-.lede{margin-top:12px;font-size:17px;color:var(--mute);max-width:44em}
-.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px;align-items:center}
-.note{font-size:13px;color:var(--mute);margin-top:12px}
-
-/* Browser picture */
-.shot{position:relative}
-.browser{background:#fff;color:#191b1f;border-radius:14px 14px 0 0;overflow:hidden;border:1px solid #e4e6ea;border-bottom:0;box-shadow:0 20px 50px -24px rgba(20,50,100,.28)}
-.bar{display:flex;align-items:center;gap:8px;padding:10px 14px;background:#eef0f3;border-bottom:1px solid #dfe2e7}
-.bar i{width:11px;height:11px;border-radius:50%;background:#d0d4da}
-.url{flex:1;margin-left:10px;padding:4px 12px;border-radius:14px;background:#fff;color:#5d6675;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.page{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);background:#f6f6f6;min-height:420px}
-.zh{padding:22px clamp(14px,3vw,30px);display:grid;gap:14px;align-content:start}
-.zh h4{font-size:22px;line-height:1.35}
-.zh .sub{color:#8590a6;font-size:13px}
-.ans{background:#fff;border-radius:6px;padding:16px 18px;display:grid;gap:8px;font-size:14px;color:#444a55}
-.who{display:flex;align-items:center;gap:10px;font-size:13px;color:#8590a6}
-.who b{color:#191b1f;font-size:14px}
-.ava{width:30px;height:30px;border-radius:7px;flex:none}
-.ln{height:9px;border-radius:5px;background:#eceef1}
-.side{background:#fff;border-left:1px solid #e4e6ea;padding:16px;display:grid;gap:12px;align-content:start;font-size:13.5px}
-.side-h{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px}
-.side-h small{color:#8590a6;font-size:12px;font-weight:400}
-.mk{width:22px;height:22px;border-radius:6px;flex:none}
-.jh{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14.5px}
-.ar{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;align-items:start;justify-self:start;max-width:94%}
-.ar .mk{width:28px;height:28px;border-radius:8px;margin-top:2px;transform:scaleX(-1)}
-.ar .a{max-width:none}
-.gap b{display:flex;align-items:center;gap:6px;margin-bottom:4px}
-.gap .mk{width:18px;height:18px;border-radius:5px}
-.side-h img{width:26px;height:26px}
-.judge{padding:12px;border-radius:10px;background:#f0f6ff;display:grid;gap:6px;line-height:1.65}
-.judge .tag{padding:0 8px;border-radius:10px;background:#fff4e5;color:#8a5300;font-weight:500;font-size:12px;line-height:22px}
-.judge sup{color:#1772f6;font-size:11px}
-.gtitle{color:#8590a6;font-size:12.5px;font-weight:700}
-.grp{border:1px solid #ebeced;border-radius:10px;padding:10px 12px;display:grid;gap:6px}
-.grp b{font-size:14px}
-.meter{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;font-size:12px;color:#8590a6;white-space:nowrap}
-.meter span{height:6px;border-radius:3px;background:#e6eefb;overflow:hidden}
-.meter span i{display:block;height:100%;border-radius:3px;background:#1772f6}
-.acts{display:flex;gap:6px;flex-wrap:wrap}
-.acts span{padding:2px 10px;border-radius:12px;border:1px solid #dfe4ea;font-size:12px;color:#5c6b7f}
-.acts .read{border-color:#8cb8fb;color:#1772f6}
-.sample{display:block;padding:10px 4px 14px;font-size:13px;color:var(--mute);background:var(--cream)}
-
-/* Sections */
-.sec-h{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:12px 56px;align-items:end;margin-bottom:clamp(26px,4vw,40px)}
-.sec-h h2{font-size:clamp(30px,4.2vw,46px);line-height:1.12;font-weight:900}
-.sec-h p{color:var(--mute);font-size:17px}
-.feature{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(24px,4vw,56px);align-items:center}
-.feature+.feature{margin-top:clamp(40px,6vw,72px)}
-.feature.flip .fig{order:-1}
-.kicker{display:inline-block;padding:2px 12px;border-radius:14px;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:14px}
-.feature h3{font-size:clamp(26px,3vw,34px);line-height:1.2;margin:12px 0 10px}
-.feature>div>p{color:var(--mute)}
-.points{display:grid;gap:12px;margin-top:18px}
-.points li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px}
-.points li::before{content:"";width:22px;height:22px;margin-top:3px;border-radius:50%;background:var(--soft);box-shadow:inset 0 0 0 6px var(--brand-2)}
-.points b{display:block}
-.points span{color:var(--mute);font-size:15px}
-.fig{border-radius:16px;background:var(--cream);padding:clamp(14px,2.4vw,26px)}
-
-/* The 先别看原文 card */
-.card{background:#fff;color:#191b1f;border:1px solid #ebeced;border-radius:12px;padding:16px 18px;display:grid;gap:12px;font-size:14px;box-shadow:0 8px 24px -12px rgba(20,50,100,.22)}
-.card-h{display:flex;align-items:center;gap:10px}
-.eye{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:#eef4ff;color:#1772f6}
-.card-h b{display:block;font-size:14px}
-.card-h small{color:#8590a6;font-size:12px}
-.steps{display:flex;align-items:center;gap:6px;font-size:12px;color:#8590a6;flex-wrap:wrap}
-.steps span{display:flex;align-items:center;gap:4px;white-space:nowrap}
-.steps em{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;border:1px solid #d3d6dc;font:600 11px/1 -apple-system,"Helvetica Neue",Arial,sans-serif;font-style:normal;font-variant-numeric:tabular-nums}
-.steps em svg{display:block}
-.steps .done{color:#1772f6}
-.steps .done em{border-color:#b9d3fb;background:#eef4ff;color:#1772f6}
-.steps .now{color:#191b1f;font-weight:700}
-.steps .now em{background:#1772f6;border-color:#1772f6;color:#fff}
-.steps hr{flex:0 1 36px;border:0;border-top:1px solid #ebeced;margin:0}
-.decide{padding:10px 14px;border-radius:8px;background:#eef4ff;border-left:3px solid #1772f6}
-.decide small{color:#8590a6;font-size:12px;font-weight:700}
-.decide p{font-size:15px;font-weight:700}
-.q{justify-self:end;background:#1772f6;color:#fff;padding:5px 11px;border-radius:12px 12px 3px 12px;font-size:13px}
-.a{justify-self:start;max-width:90%;background:#f7f8fa;padding:7px 11px;border-radius:12px 12px 12px 3px;font-size:13px}
-.src{display:inline-block;margin-top:3px;padding:0 6px;border:1px solid #b9d3fb;border-radius:4px;color:#1772f6;font-size:11px;line-height:19px}
-.quote{padding:6px 10px;border-left:2px solid #1772f6;background:#f7f8fa;border-radius:0 6px 6px 0;font-size:13px;color:#444a55}
-.gap{padding:10px 12px;border-radius:8px;background:#fff8ec;border:1px solid #f1dcae;font-size:13px}
-.gap b{color:#8a5600;font-size:12px}
-
-/* Question types */
-.types{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
-.types li{padding:16px 18px;border-radius:12px;border:1px solid var(--line);display:grid;gap:4px;align-content:start}
-.types b{font-size:17px}
-.types span{color:var(--mute);font-size:15px}
-.types em{font-style:normal;color:var(--brand-2);font-size:14px;font-weight:700}
-
-/* Demo */
-.demo{background:var(--cream)}
-.d-ans .btn.ghost{background:#fff;color:#0e5ac7}
-.btn.sm{min-height:34px;padding:0 14px;font-size:13.5px}
-.d-frame{background:#fff;color:#191b1f;border-radius:14px;overflow:hidden;border:1px solid #e4e6ea;box-shadow:0 20px 50px -24px rgba(20,50,100,.28)}
-.d-page{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,420px);background:#f6f6f6;height:min(720px,82vh)}
-.d-zh{padding:22px clamp(14px,3vw,30px);display:grid;gap:12px;align-content:start;overflow:auto}
-.d-zh h4{font-size:22px;line-height:1.35}
-.d-zh .sub{color:#8590a6;font-size:13px}
-.d-ans{background:#fff;border-radius:8px;padding:16px 18px;display:grid;gap:10px;font-size:14.5px;color:#333a45;position:relative}
-.d-ans.flash{animation:flash 1.2s ease-out}
-@keyframes flash{from{box-shadow:0 0 0 3px #8db8f5}to{box-shadow:0 0 0 0 transparent}}
-.d-empty{color:#8590a6}
-.d-ans-n{font-weight:700;color:#1772f6;font-size:13px}
-.d-excerpt{line-height:1.8}
-.d-note{color:#8590a6;font-size:12px}
-.d-ans-acts{display:flex;gap:8px;flex-wrap:wrap}
-.d-close{display:none;position:absolute;top:6px;right:8px;border:0;background:none;font-size:22px;color:#8590a6;cursor:pointer}
-.d-side{background:#fff;border-left:1px solid #e4e6ea;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;min-height:0;font-size:13.5px}
-.d-side .side-h{padding:14px 16px;border-bottom:1px solid #f0f1f3}
-.d-body{overflow:auto;padding:14px 16px 18px;display:grid;gap:12px;align-content:start;overscroll-behavior:contain}
-.d-welcome{display:grid;gap:6px;justify-items:start;padding:18px 4px}
-.d-welcome b{font-size:16px}
-.d-welcome span,.d-progress{color:#8590a6;font-size:12.5px}
-.d-start{margin-top:8px}
-.d-start:disabled{opacity:.7;cursor:default}
-.d-judge{padding:12px;border-radius:10px;background:#f0f6ff;display:grid;gap:8px;line-height:1.7}
-.d-jh{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14.5px}
-.d-jh img{width:22px;height:22px}
-.d-tag{padding:0 8px;border-radius:10px;background:#fff4e5;color:#8a5300;font-weight:500;font-size:12px;line-height:22px}
-.d-meta{color:#8590a6;font-size:12px}
-.d-cites{display:inline-flex;gap:2px;margin-left:2px;vertical-align:1px}
-.d-cite{min-width:18px;height:17px;padding:0 4px;border:0;border-radius:4px;background:#e3edfd;color:#1772f6;font:600 11px/17px -apple-system,"Helvetica Neue",Arial,sans-serif;cursor:pointer}
-.d-cite:hover,.d-cite:focus-visible{background:#1772f6;color:#fff;outline:none}
-.d-gtitle{color:#8590a6;font-size:12.5px;font-weight:700;margin-top:4px}
-.d-grp{border:1px solid #ebeced;border-radius:10px;padding:10px 12px}
-.d-grp>summary{display:grid;gap:6px;cursor:pointer;list-style:none}
-.d-grp>summary::-webkit-details-marker{display:none}
-.d-grp>summary b{font-size:14px}
-.d-grp .meter{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;font-size:12px;color:#8590a6;white-space:nowrap}
-.d-grp .meter>span{height:6px;border-radius:3px;background:#e6eefb;overflow:hidden}
-.d-grp .meter i{display:block;height:100%;border-radius:3px;background:#1772f6}
-.d-grp ul{display:grid;gap:6px;margin:10px 0 8px;padding-left:16px;list-style:disc;line-height:1.7;color:#333a45}
-.d-acts{display:grid;gap:8px}
-.d-list summary,.d-un summary,.d-pages summary{cursor:pointer;color:#5c6b7f;font-size:12.5px}
-.d-list ol{display:grid;gap:4px;margin-top:6px}
-.d-list button{display:block;width:100%;text-align:left;border:0;background:#f7f8fa;border-radius:6px;padding:6px 8px;font:inherit;font-size:12.5px;color:#444a55;cursor:pointer}
-.d-list button:hover{background:#eef4ff}
-.d-list button b{color:#1772f6;margin-right:6px}
-.d-read{justify-self:start;padding:2px 10px;border-radius:12px;border:1px solid #8cb8fb;color:#1772f6;font-size:12px;text-decoration:none}
-.d-un p{color:#5e6673;font-size:12.5px;margin-top:6px}
-.d-chat{display:grid;gap:10px}
-.d-chat[hidden]{display:none}
-.d-turn{display:grid;gap:8px}
-.d-turn .q{max-width:90%}
-.d-qref{display:block;font-size:11px;opacity:.85}
-.d-reply{display:grid;gap:8px;padding:10px 12px;background:#f7f8fa;border-radius:12px 12px 12px 3px;line-height:1.75}
-.d-status{color:#8590a6;font-size:12px}
-.d-status.err{color:#c0392b}
-.d-webbox,.webbox{padding:10px 12px;border-radius:8px;background:#fff;border:1px solid #d9e6fb;display:grid;gap:4px}
-.d-webbox>b,.webbox>b{font-size:12.5px;color:#0e5ac7}
-.d-webbox>small,.webbox>small{color:#8590a6;font-size:11.5px}
-.d-webbox div{display:grid;gap:6px}
-.d-webcite,.wcite{display:inline-block;margin-left:2px;padding:0 5px;border-radius:4px;background:#eef4ff;color:#0e5ac7;font-size:11px;line-height:17px;text-decoration:none;vertical-align:1px}
-.d-pages ol{display:grid;gap:2px;margin-top:4px;font-size:12px}
-.d-pages a{color:#0e5ac7}
-.d-pages small{color:#8590a6}
-.d-hints{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 16px 0;font-size:12px;color:#8590a6}
-.d-hints[hidden]{display:none}
-.d-hints button{border:1px solid #dfe4ea;background:#fff;border-radius:12px;padding:2px 10px;font:inherit;font-size:12px;color:#5c6b7f;cursor:pointer}
-.d-hints button:hover{border-color:#8cb8fb;color:#1772f6}
-.d-composer{padding:10px 12px 12px;display:grid;gap:6px;border-top:1px solid #f0f1f3;margin-top:8px}
-.d-composer[hidden]{display:none}
-.d-chip{justify-self:start;border:0;border-radius:10px;background:#eef4ff;color:#1772f6;font:inherit;font-size:12px;padding:2px 10px;cursor:pointer}
-.d-chip[hidden]{display:none}
-.d-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;border:1px solid #dfe2e7;border-radius:20px;padding:4px 4px 4px 14px}
-.d-row:focus-within{border-color:#8db8f5}
-.d-row input{border:0;outline:0;font:inherit;font-size:14px;background:transparent;color:#191b1f}
-.d-web{border:1px solid #dfe4ea;background:#fff;border-radius:14px;padding:3px 10px;font:inherit;font-size:12px;color:#8590a6;cursor:pointer}
-.d-web[aria-pressed=true]{border-color:#8cb8fb;background:#eef4ff;color:#1772f6}
-.d-send{border:0;border-radius:16px;background:#1772f6;color:#fff;padding:5px 14px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
-.d-send:disabled{opacity:.6;cursor:default}
-.card sup.cite{margin-left:2px;padding:0 4px;border-radius:4px;background:#e3edfd;color:#1772f6;font-size:10.5px}
-.webbox p{font-size:13px;line-height:1.7}
-.hist{gap:10px}
-.hist-h{display:grid;gap:2px}
-.hist-h small{color:#8590a6;font-size:12px}
-.hist ol{display:grid;gap:6px}
-.hist li{display:grid;gap:2px;padding:8px 10px;border-radius:8px;background:#f7f8fa}
-.hist li.cur{background:#eef4ff;box-shadow:inset 3px 0 0 #1772f6}
-.hist li b{font-size:13.5px}
-.hist li small{color:#8590a6;font-size:11.5px}
-.folders{display:flex;flex-wrap:wrap;gap:6px}
-.folders span{padding:3px 10px;border-radius:12px;border:1px solid #dfe4ea;font-size:12px;color:#5c6b7f}
-.composer-mock{display:flex;justify-content:space-between;align-items:center;border:1px solid #dfe2e7;border-radius:18px;padding:6px 6px 6px 14px;color:#8590a6;font-size:13px}
-.composer-mock em{font-style:normal;padding:2px 10px;border-radius:12px;background:#eef4ff;color:#1772f6;font-size:12px}
-.demo .more{margin-top:18px;color:var(--mute)}
-.demo .more a{color:var(--brand-2);font-weight:700}
-
-/* Rules */
-.rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,3vw,40px)}
-.rules li{border-top:2px solid var(--ink);padding-top:16px;display:grid;gap:8px;align-content:start}
-.rules h3{font-size:20px}
-.rules p{color:var(--mute)}
-
-/* Download */
-.get-band{background:var(--soft)}
-.get{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:clamp(24px,4vw,56px);align-items:start}
-.box{border-radius:18px;background:var(--bg);border:1px solid var(--line);padding:clamp(22px,3vw,32px);display:grid;gap:14px}
-.box h2{font-size:clamp(28px,3.4vw,38px);line-height:1.15;font-weight:900}
-.box p{color:var(--mute)}
-.meta{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px;font-size:14px;color:var(--ink);border-top:1px solid var(--line);padding-top:14px}
-.meta dt{color:var(--mute);white-space:nowrap}
-.meta dd{margin:0}
-.install h3{font-size:22px}
-.tabs{display:inline-flex;gap:4px;padding:4px;border-radius:22px;background:var(--bg);margin:12px 0 18px}
-.tab{min-height:38px;padding:0 18px;border:0;border-radius:19px;background:transparent;color:var(--mute);font:inherit;font-weight:700;cursor:pointer}
-.tab[aria-selected=true]{background:var(--brand);color:#fff}
-.list{display:grid;gap:16px;counter-reset:s}
-.list li{display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px}
-.list li::before{counter-increment:s;content:counter(s);display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--bg);color:var(--brand-2);font-weight:700}
-.list[hidden]{display:none}
-.list p{color:var(--mute);font-size:15px}
-.addr{display:inline-flex;align-items:center;gap:8px;margin-top:6px;padding:4px 4px 4px 12px;border-radius:8px;background:var(--bg);border:1px solid var(--line);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14px}
-.copy{min-height:32px;padding:0 12px;border:0;border-radius:6px;background:#1772f6;color:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
-
-footer{background:var(--cream);color:var(--mute);font-size:15px;border-top:1px solid var(--line)}
-footer .wrap{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px 28px;align-items:center}
-footer img{width:56px;height:56px}
-footer b{color:var(--ink);font-size:17px}
-footer .links{display:flex;flex-direction:column;gap:6px;text-align:right}
-
-@media(max-width:900px){.d-page{grid-template-columns:minmax(0,1fr);height:min(680px,86vh)}.d-zh{display:contents}.d-zh>h4,.d-zh>.sub{display:none}.d-ans{display:none;position:fixed;left:12px;right:12px;bottom:12px;z-index:30;max-height:55vh;overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.25)}.d-ans.open{display:grid}.d-close{display:block}.d-side{border-left:0}.page{grid-template-columns:minmax(0,1fr)}.zh{display:none}.sec-h,.feature,.get{grid-template-columns:minmax(0,1fr)}.feature.flip .fig{order:0}.angles,.rules{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:600px){.intro{grid-template-columns:minmax(0,1fr)}.badge{width:96px}nav .links{margin-left:0;width:100%;gap:16px}footer .wrap{grid-template-columns:minmax(0,1fr)}footer .links{text-align:left}.browser{border-radius:10px 10px 0 0}}
-@media(prefers-reduced-motion:no-preference){.meter span i{animation:grow 1s ease-out .3s both}@keyframes grow{from{width:0}}}
-</style>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Noto+Serif+SC:wght@700;900&family=Noto+Sans+SC:wght@400..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="intro/hero.css">
+<script src="intro/hero.js" defer></script>
 </head>
 <body>
 
-<header class="band hero" id="top">
-	<div class="wrap">
-		<nav aria-label="主导航">
-			<a class="logo" href="#top"><img src="shanzhu.png" alt="" width="36" height="36">山竹</a>
-			<div class="links">
-				<a href="#features">功能</a>
-				<a href="#try">在线体验</a>
-				<a href="#download">下载安装</a>
-				<a href="https://github.com/KafuChino123/zhihu-answer-navigator">GitHub</a>
+<a class="skip-link" href="#content">跳到主要内容</a>
+<header class="site-header" id="top">
+	<div class="hero-nav-shell">
+		<nav class="hero-nav" aria-label="主导航">
+			<div class="hero-nav-start">
+				<a class="hero-brand" href="#top">
+					<img src="shanzhu.png" alt="" width="44" height="44">
+					<span><b>山竹</b><small>知乎观点导航</small></span>
+				</a>
+				<details class="hero-menu">
+					<summary><span aria-hidden="true">+</span>菜单</summary>
+					<ul>
+						<li><a href="#features">了解功能</a></li>
+						<li><a href="#try">在线体验</a></li>
+						<li><a href="#download">下载安装</a></li>
+					</ul>
+				</details>
 			</div>
+			<a class="hero-source" href="https://github.com/KafuChino123/zhihu-answer-navigator">GitHub <span aria-hidden="true">↗</span></a>
 		</nav>
+	</div>
 
-		<div class="intro">
-			<img class="badge" src="shanzhu.png" alt="山竹的头像：一颗山竹里探出头的北极狐" width="168" height="168">
-			<div>
-				<h1 class="serif">知乎观点导航<span class="dash">——</span>山竹</h1>
-				<p class="lede">看懂同一道题里的分歧，找到和自己有关的回答。在知乎问题页打开侧栏，AI 把回答按观点分好组，写清各组的理由和适用条件；遇到写了亲身经历的回答，还可以先别看结局，自己选一次。</p>
-				<div class="cta">
-					<a class="btn main" href="#download">下载插件</a>
-					<a class="btn ghost" href="#try">不装插件，先试一下</a>
-				</div>
-				<p class="note">Chrome 或 Edge 浏览器插件 · 免费开源 · 知乎黑客松 S3 参赛作品</p>
+	<div class="hero-visual">
+		<figure class="hero-film-frame" aria-label="刘看山从知乎蓝盒跳进山竹壳，提灯翻出一张回答卡片">
+			<picture class="hero-poster">
+				<source media="(prefers-reduced-motion: reduce) and (max-width: 767px)" srcset="intro/story-mobile-end.webp">
+				<source media="(prefers-reduced-motion: reduce)" srcset="intro/story-desktop-end.webp">
+				<source media="(max-width: 767px)" srcset="intro/story-mobile-start.webp">
+				<img src="intro/story-desktop-start.webp" width="1440" height="900" alt="" fetchpriority="high">
+			</picture>
+			<video class="hero-film" muted playsinline preload="auto" aria-hidden="true"></video>
+		</figure>
+	</div>
+
+	<div class="hero-bottom">
+		<div class="hero-copy">
+			<p class="hero-platform">Chrome / Edge 浏览器插件</p>
+			<h1><span>一道题，</span><span>也值得多看几面。</span></h1>
+			<div class="cta">
+				<a class="btn main" href="#try">在线体验</a>
+				<a class="btn ghost" href="#download">下载插件</a>
 			</div>
 		</div>
-
-		<div class="shot" role="img" aria-label="山竹侧栏在知乎问题页上的样子（示意画面）">
-			<div class="browser">
-				<div class="bar"><i></i><i></i><i></i><span class="url">zhihu.com/question/386853553</span></div>
-				<div class="page">
-					<div class="zh">
-						<h4>年轻人还有必要买房吗？</h4>
-						<span class="sub">5,875 个回答 · 默认排序</span>
-						<div class="ans"><div class="who"><span class="ava" style="background:linear-gradient(135deg,#ffcf8a,#f08a5d)"></span><b>答主甲</b></div><div class="ln" style="width:95%"></div><div class="ln" style="width:88%"></div><div class="ln" style="width:62%"></div></div>
-						<div class="ans"><div class="who"><span class="ava" style="background:linear-gradient(135deg,#a8d5ff,#5b8def)"></span><b>答主乙</b></div><div class="ln" style="width:90%"></div><div class="ln" style="width:72%"></div></div>
-					</div>
-					<aside class="side">
-						<div class="side-h"><img src="shanzhu.png" alt="" width="26" height="26">山竹<small>知乎观点导航</small></div>
-						<div class="judge">
-							<div class="jh"><img class="mk" src="shanzhu.png" alt="">AI 综合判断<span class="tag">视情况而定</span></div>
-							<span>要不要买，取决于你更想保住换工作、歇一阵的余地<sup>[3]</sup>，还是眼下有孩子入学这类具体的家庭需要<sup>[7]</sup>。</span>
-						</div>
-						<span class="gtitle">本次分析 30 条回答，分成 3 组</span>
-						<div class="grp"><b>工作和时间的自主权</b><div class="meter"><span><i style="width:40%"></i></span>12 条</div><div class="acts"><span>查看原回答</span><span class="read">先别看原文</span></div></div>
-						<div class="grp"><b>孩子入学与家庭安排</b><div class="meter"><span><i style="width:30%"></i></span>9 条</div><div class="acts"><span>查看原回答</span><span class="read">先别看原文</span></div></div>
-						<div class="grp"><b>租住成本和房产价值</b><div class="meter"><span><i style="width:23%"></i></span>7 条</div><div class="acts"><span>查看原回答</span><span class="read">先别看原文</span></div></div>
-					</aside>
-				</div>
-			</div>
-		</div>
-		<span class="sample">上图为示意画面，组名和条数以实际分析为准。</span>
+		<button class="hero-playback" type="button" hidden>
+			<span class="hero-playback-icon" aria-hidden="true">▶</span><span class="hero-playback-label">播放动画</span>
+		</button>
 	</div>
 </header>
 
-<main>
+<main id="content" tabindex="-1">
+	<div class="nav-shell">
+		<nav class="wrap feature-nav" aria-label="功能速览">
+			<a href="#viewpoints">观点导航<span aria-hidden="true">↘</span></a>
+			<a href="#follow-up">追问与联网<span aria-hidden="true">↘</span></a>
+			<a href="#story">先别看原文<span aria-hidden="true">↘</span></a>
+			<a href="#account">分析记录<span aria-hidden="true">↘</span></a>
+		</nav>
+	</div>
 	<section class="band" id="features">
 		<div class="wrap">
 			<div class="sec-h">
-				<h2 class="serif">一颗山竹有好几瓣，一道题也值得多看几面</h2>
+				<h2 class="serif">看清分歧，读回原文</h2>
 				<p>刷完前几条，你可能只记得一句「买」或「别买」。那个和你处境很像的答主，也许还在后面。</p>
 			</div>
 
-			<div class="feature">
+			<div class="feature" id="viewpoints">
 				<div>
 					<span class="kicker">观点导航</span>
 					<h3 class="serif">先看懂大家在争什么</h3>
@@ -352,7 +93,7 @@ footer .links{display:flex;flex-direction:column;gap:6px;text-align:right}
 					</ul>
 				</div>
 				<div class="fig" aria-hidden="true">
-					<div class="side" style="border:0;border-radius:12px">
+					<div class="side">
 						<div class="side-h">工作和时间的自主权<small>12 条回答</small></div>
 						<div class="judge" style="background:#fff;border:1px solid #ebeced">
 							<span>长期月供会让换工作、休息一阵变得更难下决定<sup>[3]</sup>；也有人觉得租房同样有搬家的成本<sup>[14]</sup>。</span>
@@ -363,7 +104,7 @@ footer .links{display:flex;flex-direction:column;gap:6px;text-align:right}
 				</div>
 			</div>
 
-			<div class="feature flip">
+			<div class="feature flip" id="follow-up">
 				<div>
 					<span class="kicker">追问 · 联网补充</span>
 					<h3 class="serif">读完分组，接着问</h3>
@@ -432,51 +173,17 @@ footer .links{display:flex;flex-direction:column;gap:6px;text-align:right}
 					</div>
 				</div>
 			</div>
-			<p style="margin-top:20px;color:var(--mute);font-size:13px">以上画面为示意，答主、问题和内容为虚构。</p>
-		</div>
-	</section>
-
-	<section class="band" style="padding-top:0">
-		<div class="wrap">
-			<div class="sec-h">
-				<h2 class="serif">不同的题，分法不一样</h2>
-				<p>买房题适合看立场和条件；推荐相机的题，你可能只想知道谁用过同一款。山竹根据题目和回答选择分组方式。</p>
-			</div>
-			<ul class="types">
-				<li><em>立场分歧</em><b>按主张或适用条件分组</b><span>两边得出不同结论的理由</span></li>
-				<li><em>推荐清单</em><b>推荐同一个对象的放一起</b><span>为什么值得考虑，有什么不足</span></li>
-				<li><em>方法建议</em><b>按做法、阶段或资源分组</b><span>别人解决同一件事用过的办法</span></li>
-				<li><em>亲历体验</em><b>相近的经历放一起</b><span>和自己处境接近的经验</span></li>
-				<li><em>知识解答</em><b>按概念、原理、例子或误区</b><span>自己还没弄明白的那一部分</span></li>
-				<li><em>原因解释</em><b>按不同解释分组</b><span>材料提到了哪些可能的原因</span></li>
-				<li><em>评价分析</em><b>按评价角度分组</b><span>各方面的长处和问题</span></li>
-			</ul>
-		</div>
-	</section>
-
-	<section class="band" style="padding-top:0">
-		<div class="wrap">
-			<div class="sec-h">
-				<h2 class="serif">用起来顺手的地方</h2>
-				<p>侧栏开着就能一直用，不用每道题重新来一遍。</p>
-			</div>
-			<ul class="types">
-				<li><em>跟着你走</em><b>换题，侧栏跟着换</b><span>在知乎里点进别的问题，侧栏跟着切过去；离开问题页就自己收起。</span></li>
-				<li><em>不会丢</em><b>结果按题保存</b><span>切标签页、换题再回来，分析结果、展开的分组和读到的位置都还在。</span></li>
-				<li><em>重新分析</em><b>不满意就再分一次</b><span>用同一批回答让 AI 重新整理；没成功的话，原来的结果保留不动。</span></li>
-				<li><em>省额度</em><b>自动分析可以关</b><span>设置成「仅在打开侧栏时分析」，换题时等你点了才分析。</span></li>
-				<li><em>看得舒服</em><b>侧栏字号可调</b><span>在设置的「显示」里调大调小，随时恢复默认。</span></li>
-				<li><em>自己的密钥</em><b>也可以不经过我们的服务</b><span>填上自己的知乎开放平台 Access Secret 和 DeepSeek API Key，插件直接调用，密钥只存在你的浏览器里。</span></li>
-			</ul>
+			<p class="caption">以上画面为示意，答主、问题和内容为虚构。</p>
 		</div>
 	</section>
 
 	<section class="band demo" id="try">
 		<div class="wrap">
 			<div class="sec-h">
-				<h2 class="serif">不装插件，先试一下</h2>
+				<h2 class="serif">试试山竹侧栏</h2>
 				<p>下面是山竹侧栏在演示题「年轻人还有必要买房吗？」上的样子。分组是一次真实分析的结果，点编号看原回答摘要；追问会真的发给山竹的分析服务。</p>
 			</div>
+			<noscript><p class="more">在线体验需要启用 JavaScript。</p></noscript>
 			<div class="d-frame">
 				<div class="bar"><i></i><i></i><i></i><span class="url">zhihu.com/question/386853553</span></div>
 				<div class="d-page">
@@ -520,6 +227,41 @@ footer .links{display:flex;flex-direction:column;gap:6px;text-align:right}
 	<section class="band">
 		<div class="wrap">
 			<div class="sec-h">
+				<h2 class="serif">不同的题，分法不一样</h2>
+				<p>买房题适合看立场和条件；推荐相机的题，你可能只想知道谁用过同一款。山竹根据题目和回答选择分组方式。</p>
+			</div>
+			<ul class="types">
+				<li><em>立场分歧</em><b>按主张或适用条件分组</b><span>两边得出不同结论的理由</span></li>
+				<li><em>推荐清单</em><b>推荐同一个对象的放一起</b><span>为什么值得考虑，有什么不足</span></li>
+				<li><em>方法建议</em><b>按做法、阶段或资源分组</b><span>别人解决同一件事用过的办法</span></li>
+				<li><em>亲历体验</em><b>相近的经历放一起</b><span>和自己处境接近的经验</span></li>
+				<li><em>知识解答</em><b>按概念、原理、例子或误区</b><span>自己还没弄明白的那一部分</span></li>
+				<li><em>原因解释</em><b>按不同解释分组</b><span>材料提到了哪些可能的原因</span></li>
+				<li><em>评价分析</em><b>按评价角度分组</b><span>各方面的长处和问题</span></li>
+			</ul>
+		</div>
+	</section>
+
+	<section class="band compact">
+		<div class="wrap">
+			<div class="sec-h">
+				<h2 class="serif">用起来顺手的地方</h2>
+				<p>侧栏开着就能一直用，不用每道题重新来一遍。</p>
+			</div>
+			<ul class="types">
+				<li><em>跟着你走</em><b>换题，侧栏跟着换</b><span>在知乎里点进别的问题，侧栏跟着切过去；离开问题页就自己收起。</span></li>
+				<li><em>不会丢</em><b>结果按题保存</b><span>切标签页、换题再回来，分析结果、展开的分组和读到的位置都还在。</span></li>
+				<li><em>重新分析</em><b>不满意就再分一次</b><span>用同一批回答让 AI 重新整理；没成功的话，原来的结果保留不动。</span></li>
+				<li><em>省额度</em><b>自动分析可以关</b><span>设置成「仅在打开侧栏时分析」，换题时等你点了才分析。</span></li>
+				<li><em>看得舒服</em><b>侧栏字号可调</b><span>在设置的「显示」里调大调小，随时恢复默认。</span></li>
+				<li><em>自己的密钥</em><b>也可以不经过我们的服务</b><span>填上自己的知乎开放平台 Access Secret 和 DeepSeek API Key，插件直接调用，密钥只存在你的浏览器里。</span></li>
+			</ul>
+		</div>
+	</section>
+
+	<section class="band">
+		<div class="wrap">
+			<div class="sec-h">
 				<h2 class="serif">我们坚持的三件事</h2>
 				<p>AI 帮你找到回答，判断留给你自己。</p>
 			</div>
@@ -534,7 +276,10 @@ footer .links{display:flex;flex-direction:column;gap:6px;text-align:right}
 	<section class="band get-band" id="download">
 		<div class="wrap get">
 			<div class="box">
-				<h2 class="serif">下载山竹</h2>
+				<div class="download-heading">
+					<img src="shanzhu.png" alt="" width="48" height="48">
+					<h2 class="serif">下载山竹</h2>
+				</div>
 				<p>插件还没有上架商店。现在请下载 zip 安装包，用开发者模式安装，大约一分钟。</p>
 				<div class="cta"><a class="btn main" id="download-zip" href="download/shanzhu-latest.zip" download>下载安装包（zip）</a></div>
 				<dl class="meta">
@@ -551,7 +296,7 @@ footer .links{display:flex;flex-direction:column;gap:6px;text-align:right}
 				<h3>安装步骤</h3>
 				<div class="tabs" role="tablist" aria-label="选择浏览器">
 					<button class="tab" type="button" role="tab" id="tab-chrome" aria-selected="true" aria-controls="steps-chrome">Chrome</button>
-					<button class="tab" type="button" role="tab" id="tab-edge" aria-selected="false" aria-controls="steps-edge">Edge</button>
+					<button class="tab" type="button" role="tab" id="tab-edge" aria-selected="false" aria-controls="steps-edge" tabindex="-1">Edge</button>
 				</div>
 				<ol class="list" id="steps-edge" role="tabpanel" aria-labelledby="tab-edge" hidden>
 					<li><div><b>下载并解压安装包</b><p>得到一个文件夹，里面有 manifest.json。</p></div></li>
@@ -572,7 +317,7 @@ footer .links{display:flex;flex-direction:column;gap:6px;text-align:right}
 	</section>
 </main>
 
-<footer class="band">
+<footer class="band site-footer">
 	<div class="wrap">
 		<img src="shanzhu.png" alt="" width="56" height="56">
 		<div>
@@ -593,10 +338,26 @@ footer .links{display:flex;flex-direction:column;gap:6px;text-align:right}
 		for (const tab of tabs) {
 			const on = tab.id === `tab-${name}`;
 			tab.setAttribute("aria-selected", String(on));
+			tab.tabIndex = on ? 0 : -1;
 			document.getElementById(tab.getAttribute("aria-controls")).hidden = !on;
 		}
 	};
-	for (const tab of tabs) tab.addEventListener("click", () => show(tab.id.slice(4)));
+	for (const [index, tab] of tabs.entries()) {
+		tab.addEventListener("click", () => show(tab.id.slice(4)));
+		tab.addEventListener("keydown", (event) => {
+			const targetIndex = {
+				ArrowLeft: (index + tabs.length - 1) % tabs.length,
+				ArrowRight: (index + 1) % tabs.length,
+				Home: 0,
+				End: tabs.length - 1,
+			}[event.key];
+			if (typeof targetIndex !== "number") return;
+			event.preventDefault();
+			const target = tabs[targetIndex];
+			show(target.id.slice(4));
+			target.focus();
+		});
+	}
 	if (/Edg\//.test(navigator.userAgent)) show("edge");
 
 	// The server keeps download/ on the latest GitHub release and describes it
