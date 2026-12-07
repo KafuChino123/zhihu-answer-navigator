@@ -1,17 +1,17 @@
 import { createAccountPanel } from "./account-panel.js";
 import { createFollowUpPanel } from "./follow-up-panel.js";
+import { createHistoryPanel, formatWhen } from "./history-panel.js";
 import {
 	cleanQuestionTitle,
 	parseAnswerId,
 	parseQuestionId,
 } from "./question.js";
 import { createReadingPanel } from "./reading-panel.js";
-import { el, renderAnalysis, typeLabel } from "./render.js";
+import { el, renderAnalysis } from "./render.js";
 import {
 	ANALYSIS,
 	ERROR,
 	followUpKey,
-	idsUnder,
 	PAGE_QUOTE,
 	PENDING,
 	READING,
@@ -41,8 +41,6 @@ const analyzeButton = document.getElementById("analyze");
 const analyzedAtEl = document.getElementById("analyzed-at");
 const statusEl = document.getElementById("status");
 const resultEl = document.getElementById("result");
-const historyEl = document.getElementById("history");
-const historyList = document.getElementById("history-list");
 
 /**
  * Mirror of chrome.storage.session (see session.js). It outlives the panel, so
@@ -70,6 +68,9 @@ let favoriteTab;
  * question rather than closing.
  */
 const awayFrom = new Map();
+/** Set while the reader looks at the home view's 分析记录 over a question. */
+let browsingHistory = false;
+const historyButton = document.getElementById("open-history");
 const followUp = createFollowUpPanel(
 	(entry, question, asked) =>
 		chrome.runtime.sendMessage({
@@ -97,6 +98,12 @@ createAccountPanel((url, analyzable) => {
 	awayFrom.delete(activeTab.id);
 	favoriteTab = analyzable ? activeTab.id : undefined;
 	chrome.tabs.update(activeTab.id, { url });
+});
+const history = createHistoryPanel({
+	store,
+	currentId: () => current?.id,
+	open: openQuestion,
+	back: () => browseHistory(false),
 });
 
 /**
@@ -172,6 +179,7 @@ function autoAnalyze(tab) {
  */
 function follow() {
 	switching = true;
+	browsingHistory = false;
 	document.body.classList.add("switching");
 	return refresh();
 }
@@ -194,7 +202,27 @@ function analyze() {
 
 function render() {
 	renderCurrent();
-	renderHistory();
+	const overQuestion = browsingHistory && Boolean(current);
+	document.body.classList.toggle("browsing-history", overQuestion);
+	historyButton.ariaPressed = String(overQuestion);
+	history.render(!current || browsingHistory);
+}
+
+/**
+ * Switch between the current question and the home view's 分析记录. The
+ * question's place is saved on the way out and restored on the way back.
+ */
+function browseHistory(show) {
+	if (show) {
+		clearTimeout(saveTimer);
+		saveView();
+	}
+	browsingHistory = show;
+	render();
+	document.scrollingElement.scrollTop =
+		show || !shownEntry
+			? 0
+			: (store[VIEW + shownEntry.questionId]?.scrollTop ?? 0);
 }
 
 function renderCurrent() {
@@ -241,7 +269,7 @@ function renderCurrent() {
 			? "重试"
 			: "分析这个问题";
 	analyzedAtEl.textContent =
-		entry && !busy ? `分析于 ${formatTime(entry.analyzedAt)}` : "";
+		entry && !busy ? `分析于 ${formatWhen(entry.analyzedAt)}` : "";
 	if (busy) {
 		setStatus("正在读取回答摘要并分析……");
 	} else {
@@ -306,7 +334,7 @@ function showEntry(entry) {
 
 /** Save the reader's place in the shown result: scroll offset and expanded sections. */
 function saveView() {
-	if (!shownEntry) return;
+	if (!shownEntry || browsingHistory) return;
 	const key = VIEW + shownEntry.questionId;
 	store[key] = {
 		analyzedAt: shownEntry.analyzedAt,
@@ -322,54 +350,6 @@ function restoreView({ scrollTop, open }) {
 	const details = resultEl.querySelectorAll("details");
 	for (const i of open) details[i].open = true;
 	document.scrollingElement.scrollTop = scrollTop;
-}
-
-function renderHistory() {
-	const ids = new Set([
-		...idsUnder(store, PENDING),
-		...idsUnder(store, ANALYSIS),
-	]);
-	ids.delete(current?.id);
-	const items = [...ids]
-		.map((id) => ({
-			id,
-			entry: store[ANALYSIS + id],
-			busy: PENDING + id in store,
-		}))
-		.sort(
-			(a, b) =>
-				b.busy - a.busy ||
-				(b.entry?.analyzedAt ?? 0) - (a.entry?.analyzedAt ?? 0),
-		);
-	historyEl.hidden = items.length === 0;
-	historyList.replaceChildren(
-		...items.map(({ id, entry, busy }) =>
-			el(
-				"li",
-				{},
-				el(
-					"button",
-					{
-						type: "button",
-						className: "history-item",
-						onclick: () => openQuestion(id),
-					},
-					el(
-						"span",
-						{ className: "history-title" },
-						entry?.title ?? store[PENDING + id]?.title ?? `问题 ${id}`,
-					),
-					el(
-						"span",
-						{ className: "history-meta" },
-						busy
-							? "分析中……"
-							: `${typeLabel(entry.result.type)} · ${formatTime(entry.analyzedAt)}`,
-					),
-				),
-			),
-		),
-	);
 }
 
 /** Focus a tab already showing the question, or open one. */
@@ -415,12 +395,6 @@ function setStatus(message, isError = false) {
 	statusEl.classList.toggle("error", isError);
 }
 
-const formatTime = (time) =>
-	new Date(time).toLocaleTimeString("zh-CN", {
-		hour: "2-digit",
-		minute: "2-digit",
-	});
-
 chrome.storage.session.onChanged.addListener((changes) => {
 	const keys = Object.keys(changes);
 	for (const key of keys) {
@@ -432,6 +406,10 @@ chrome.storage.session.onChanged.addListener((changes) => {
 	if (!keys.every((key) => key.startsWith(VIEW))) render();
 });
 analyzeButton.addEventListener("click", analyze);
+historyButton.addEventListener("click", () => {
+	if (current) browseHistory(!browsingHistory);
+	else history.section.scrollIntoView({ behavior: "smooth" });
+});
 let saveTimer;
 document.addEventListener("scroll", () => {
 	clearTimeout(saveTimer);
