@@ -8,7 +8,7 @@
 <link rel="icon" href="shanzhu.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700;900&family=Noto+Sans+SC:wght@400..800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Noto+Serif+SC:wght@700;900&family=Noto+Sans+SC:wght@400..800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="intro/hero.css">
 <script src="intro/hero.js" defer></script>
@@ -17,57 +17,50 @@
 
 <a class="skip-link" href="#content">跳到主要内容</a>
 <header class="site-header" id="top">
-	<div class="nav-shell">
-		<nav class="wrap site-nav" aria-label="主导航">
-			<a class="logo" href="#top">
-				<img src="shanzhu.png" alt="" width="52" height="52">
-				<span class="logo-name"><b>山竹</b><small>知乎观点导航</small></span>
-			</a>
-			<div class="nav-links">
-				<a href="#features">功能</a>
-				<a href="https://github.com/KafuChino123/zhihu-answer-navigator">GitHub</a>
+	<div class="hero-nav-shell">
+		<nav class="hero-nav" aria-label="主导航">
+			<div class="hero-nav-start">
+				<a class="hero-brand" href="#top">
+					<img src="shanzhu.png" alt="" width="44" height="44">
+					<span><b>山竹</b><small>知乎观点导航</small></span>
+				</a>
+				<details class="hero-menu">
+					<summary><span aria-hidden="true">+</span>菜单</summary>
+					<ul>
+						<li><a href="#features">了解功能</a></li>
+						<li><a href="#try">在线体验</a></li>
+						<li><a href="#download">下载安装</a></li>
+					</ul>
+				</details>
 			</div>
+			<a class="hero-source" href="https://github.com/KafuChino123/zhihu-answer-navigator">GitHub <span aria-hidden="true">↗</span></a>
 		</nav>
 	</div>
 
-	<div class="wrap hero">
-		<figure class="hero-scene" role="img" aria-label="白狐狸从知乎蓝盒跳进山竹壳，提起灯笼找出回答卡片">
-			<img class="hero-poster" src="intro/lantern-scene.webp" width="1280" height="853" alt="" fetchpriority="high">
-			<template id="intro-actors">
-				<div class="intro-actors" aria-hidden="true">
-					<div class="intro-box">
-						<span class="box-shadow"></span>
-						<span class="box-side"></span>
-						<span class="box-opening"></span>
-						<span class="box-face" lang="zh-CN">知乎</span>
-						<span class="box-lid"></span>
-						<span class="box-ears"></span>
-					</div>
-					<div class="intro-shell">
-						<img src="intro/empty-shell.webp" width="800" height="800" alt="">
-						<img class="intro-seated" src="intro/fox-in-shell.webp" width="800" height="800" alt="">
-					</div>
-					<img class="intro-fox" src="intro/jumping-fox.webp" width="590" height="393" alt="">
-					<div class="intro-answers">
-						<span class="intro-answer-picked"></span>
-						<img src="intro/answers.webp" width="515" height="410" alt="">
-					</div>
-					<div class="intro-lantern">
-						<img src="intro/lantern.webp" width="213" height="332" alt="">
-					</div>
-				</div>
-			</template>
+	<div class="hero-visual">
+		<figure class="hero-film-frame" aria-label="刘看山从知乎蓝盒跳进山竹壳，提灯翻出一张回答卡片">
+			<picture class="hero-poster">
+				<source media="(prefers-reduced-motion: reduce) and (max-width: 767px)" srcset="intro/story-mobile-end.webp">
+				<source media="(prefers-reduced-motion: reduce)" srcset="intro/story-desktop-end.webp">
+				<source media="(max-width: 767px)" srcset="intro/story-mobile-start.webp">
+				<img src="intro/story-desktop-start.webp" width="1440" height="900" alt="" fetchpriority="high">
+			</picture>
+			<video class="hero-film" muted playsinline preload="auto" aria-hidden="true"></video>
 		</figure>
+	</div>
 
+	<div class="hero-bottom">
 		<div class="hero-copy">
+			<p class="hero-platform">Chrome / Edge 浏览器插件</p>
 			<h1><span>一道题，</span><span>也值得多看几面。</span></h1>
 			<div class="cta">
 				<a class="btn main" href="#try">在线体验</a>
 				<a class="btn ghost" href="#download">下载插件</a>
 			</div>
 		</div>
-
-		<button class="hero-replay" type="button" aria-label="重播首屏动画" title="重播首屏动画" hidden><span aria-hidden="true">↻</span></button>
+		<button class="hero-playback" type="button" hidden>
+			<span class="hero-playback-icon" aria-hidden="true">▶</span><span class="hero-playback-label">播放动画</span>
+		</button>
 	</div>
 </header>
 
