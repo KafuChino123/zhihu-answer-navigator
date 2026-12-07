@@ -57,6 +57,10 @@ export async function accountRequest(path, options = {}) {
 	return request(path, { ...options, token: account.token });
 }
 
+export function fetchFavoriteFolders({ token }) {
+	return request("/api/account/favorites", { token });
+}
+
 export async function saveHistory(entry, chat) {
 	const { [ACCOUNT]: account } = await chrome.storage.session.get(ACCOUNT);
 	if (!account) return;
