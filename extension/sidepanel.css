@@ -207,14 +207,13 @@ main {
 	text-decoration: underline;
 }
 
-.group details,
-.unassigned {
-	margin: 8px -12px 0;
-	border-top: 1px solid var(--line);
+.group-footer {
+	position: relative;
+	anchor-scope: --fold;
+	margin: 0 -12px;
 }
 
 .unassigned {
-	margin: 0;
 	border: 1px solid var(--line);
 	border-radius: 6px;
 }
@@ -232,6 +231,47 @@ details summary {
 	font-size: calc(12rem / 14);
 	color: var(--muted);
 	cursor: pointer;
+}
+
+/* 查看这 N 条回答 and 先别看原文 are a pair of chips in the follow-up chips'
+   style: neutral to fold, blue to act. 先别看原文 is placed against the fold
+   chip's right edge, so the two stay side by side at the left of the row. */
+.group-footer summary {
+	anchor-name: --fold;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	width: fit-content;
+	margin: 6px 12px 12px;
+	padding: 3px 12px;
+	border: 1px solid #dfe4ea;
+	border-radius: 999px;
+	background: #f5f7f9;
+	color: #5c6b7f;
+	transition:
+		background 0.15s,
+		color 0.15s,
+		border-color 0.15s;
+}
+
+.group-footer summary:hover {
+	border-color: #cdd5df;
+	background: #eceff3;
+	color: var(--text);
+}
+
+/* A chevron that points down when folded and up when open. */
+.group-footer summary::after {
+	content: "";
+	width: 0.4em;
+	height: 0.4em;
+	border: solid currentColor;
+	border-width: 0 1.5px 1.5px 0;
+	transform: translateY(-25%) rotate(45deg);
+}
+
+.group-footer details[open] summary::after {
+	transform: translateY(25%) rotate(-135deg);
 }
 
 .answers {
@@ -910,12 +950,26 @@ body.browsing-history .brand[hidden] ~ .history .history-header {
 	border: 0;
 }
 
-/* 先别看原文 */
 .read-start {
-	display: block;
-	margin: 8px 0 2px;
-	padding: 3px 10px;
+	position: absolute;
+	position-anchor: --fold;
+	top: anchor(top);
+	left: calc(anchor(right) + 8px);
+	height: anchor-size(height);
+	padding: 0 12px;
+	border: 1px solid #b3d0fb;
+	border-radius: 999px;
+	background: #eaf3ff;
+	color: var(--blue-dark);
 	font-size: calc(12rem / 14);
+	transition:
+		background 0.15s,
+		border-color 0.15s;
+}
+
+.read-start:hover {
+	border-color: #8fb9f7;
+	background: #dce9fe;
 }
 
 .reading {
