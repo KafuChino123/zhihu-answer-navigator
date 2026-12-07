@@ -1,5 +1,5 @@
 [Unit]
-Description=Update the 山竹 website download and backend from the latest GitHub Release
+Description=Update the 山竹 website pages, download and backend from GitHub
 Wants=network-online.target
 After=network-online.target
 

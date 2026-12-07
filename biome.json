@@ -33,6 +33,16 @@
 			"javascript": {
 				"globals": ["chrome"]
 			}
+		},
+		{
+			"includes": ["site/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noDescendingSpecificity": "off"
+					}
+				}
+			}
 		}
 	],
 	"assist": {
