@@ -91,26 +91,31 @@ export function renderAnalysis(
 			),
 			shareBar(n / analyzedCount),
 			prose("points", group.points),
-			...(onRead
-				? [
-						el(
-							"button",
-							{
-								type: "button",
-								className: "secondary read-start",
-								title:
-									"从这一组挑一条高赞的完整回答，先遮住原文，试着站在作者当时的处境里想一想",
-								onclick: () => onRead(group, i),
-							},
-							"先别看原文",
-						),
-					]
-				: []),
+			// One row: the answers fold out under it, 先别看原文 sits at its end.
 			el(
-				"details",
-				{},
-				el("summary", {}, `查看这 ${n} 条回答`),
-				answerList(group.answerIds),
+				"footer",
+				{ className: "group-footer" },
+				el(
+					"details",
+					{},
+					el("summary", {}, `查看这 ${n} 条回答`),
+					answerList(group.answerIds),
+				),
+				...(onRead
+					? [
+							el(
+								"button",
+								{
+									type: "button",
+									className: "read-start",
+									title:
+										"从这一组挑一条高赞的完整回答，先遮住原文，试着站在作者当时的处境里想一想",
+									onclick: () => onRead(group, i),
+								},
+								"先别看原文",
+							),
+						]
+					: []),
 			),
 		);
 	};
