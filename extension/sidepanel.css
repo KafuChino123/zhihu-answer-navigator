@@ -210,8 +210,7 @@ main {
 .group-footer {
 	position: relative;
 	anchor-scope: --fold;
-	margin: 8px -12px 0;
-	border-top: 1px solid var(--line);
+	margin: 0 -12px;
 }
 
 .unassigned {
@@ -239,7 +238,7 @@ details summary {
 .group-footer summary {
 	anchor-name: --fold;
 	width: fit-content;
-	margin: 10px 12px;
+	margin: 6px 12px 12px;
 	padding: 3px 12px;
 	border: 1px solid var(--line);
 	border-radius: 999px;
