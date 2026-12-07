@@ -1,0 +1,17 @@
+{
+	"name": "shanzhu-hero-studio",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"engines": {
+		"node": ">=22.13"
+	},
+	"scripts": {
+		"preview": "node render.mjs stills",
+		"render": "node render.mjs encode"
+	},
+	"dependencies": {
+		"mp4-muxer": "5.2.2",
+		"three": "0.180.0"
+	}
+}
