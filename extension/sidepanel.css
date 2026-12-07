@@ -233,20 +233,45 @@ details summary {
 	cursor: pointer;
 }
 
-/* 查看这 N 条回答, an outlined capsule. 先别看原文 is placed against its right
-   edge, so the two stay side by side at the left of the row. */
+/* 查看这 N 条回答 and 先别看原文 are a pair of chips in the follow-up chips'
+   style: neutral to fold, blue to act. 先别看原文 is placed against the fold
+   chip's right edge, so the two stay side by side at the left of the row. */
 .group-footer summary {
 	anchor-name: --fold;
+	display: flex;
+	align-items: center;
+	gap: 6px;
 	width: fit-content;
 	margin: 6px 12px 12px;
 	padding: 3px 12px;
-	border: 1px solid var(--line);
+	border: 1px solid #dfe4ea;
 	border-radius: 999px;
+	background: #f5f7f9;
+	color: #5c6b7f;
+	transition:
+		background 0.15s,
+		color 0.15s,
+		border-color 0.15s;
 }
 
 .group-footer summary:hover {
-	border-color: #c9ced6;
+	border-color: #cdd5df;
+	background: #eceff3;
 	color: var(--text);
+}
+
+/* A chevron that points down when folded and up when open. */
+.group-footer summary::after {
+	content: "";
+	width: 0.4em;
+	height: 0.4em;
+	border: solid currentColor;
+	border-width: 0 1.5px 1.5px 0;
+	transform: translateY(-25%) rotate(45deg);
+}
+
+.group-footer details[open] summary::after {
+	transform: translateY(25%) rotate(-135deg);
 }
 
 .answers {
@@ -871,7 +896,6 @@ details summary {
 	border: 0;
 }
 
-/* 先别看原文, a filled capsule next to the fold capsule. */
 .read-start {
 	position: absolute;
 	position-anchor: --fold;
@@ -879,14 +903,19 @@ details summary {
 	left: calc(anchor(right) + 8px);
 	height: anchor-size(height);
 	padding: 0 12px;
+	border: 1px solid #b3d0fb;
 	border-radius: 999px;
-	background: #eef4ff;
-	color: var(--blue);
+	background: #eaf3ff;
+	color: var(--blue-dark);
 	font-size: calc(12rem / 14);
+	transition:
+		background 0.15s,
+		border-color 0.15s;
 }
 
 .read-start:hover {
-	background: #e2edff;
+	border-color: #8fb9f7;
+	background: #dce9fe;
 }
 
 .reading {
