@@ -66,9 +66,15 @@ npm run package  # dist/shanzhu-<version>.zip
 ## Release
 
 1. Bump `version` in `extension/manifest.json` and merge to `main`.
-2. Tag it: `git tag v0.1.3 && git push upstream v0.1.3`. The Release workflow checks that the tag matches the manifest, runs the checks and tests, and publishes a GitHub Release with `shanzhu-<version>.zip`.
-3. Within ten minutes the server's updater (`deploy/update.mjs`, run by `deploy/shanzhu-update.timer`) picks it up:
+2. Tag it: `git tag v0.1.3 && git push origin v0.1.3`. The Release workflow checks that the tag matches the manifest, runs the checks and tests, and publishes a GitHub Release with `shanzhu-<version>.zip`.
+3. Within five minutes the server's updater (`deploy/update.mjs`, run by `deploy/shanzhu-update.timer`) picks it up:
    - The zip goes into the website's `download/` folder, along with `latest.json` and a `shanzhu-latest.zip` link. The homepage reads `latest.json` for the link and version.
    - `package.json`, `package-lock.json`, `server/`, `extension/core/` and `extension/vendor/` are taken from the tag's source, checked, swapped into the backend, and the 宝塔 Node project restarts. If the health check fails, the previous files go back. `.env` and `node_modules` are kept, and dependencies reinstall only when the lockfile changes.
 
-On the server, the log is `/www/wwwlogs/shanzhu-update.log`. `systemctl start shanzhu-update` checks now, and `node /opt/shanzhu-update/update.mjs --force` redoes the latest release.
+The restarted backend runs in a systemd scope of its own; otherwise systemd would stop it when the updater's run ends.
+
+## Website
+
+The website (shanzhu.chiran.top) lives in `site/`, with the 在线体验 demo in `site/demo/` (`snapshot.json` is a saved analysis of the demo question; its follow-ups call the backend on the same domain). It needs no release: within five minutes of a commit to `site/` on `main`, the updater writes the files into the web root, removes files that a commit deleted, and adds `?v=<commit>` to local script, style and data links so browsers fetch the new copy. It never touches `download/` or `backend/` there. To preview locally, run `python3 -m http.server -d site`; follow-ups need the hosted backend.
+
+On the server, the log is `/www/wwwlogs/shanzhu-update.log`. `systemctl start shanzhu-update` checks now, and `node /opt/shanzhu-update/update.mjs --force` redoes the pages and the latest release.
