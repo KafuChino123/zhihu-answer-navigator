@@ -660,7 +660,7 @@ body.browsing-history
 
 /* With the question hidden, 分析记录 heads the panel beside the header buttons. */
 body.browsing-history .brand[hidden] ~ .history .history-header {
-	padding-right: 108px;
+	padding-right: 116px;
 }
 
 .history-note,
@@ -715,18 +715,31 @@ body.browsing-history .brand[hidden] ~ .history .history-header {
 	color: var(--muted);
 }
 
-/* 账号, 分析记录 and 设置 share one bar floating at the top right. */
+.icon-button:hover {
+	background: var(--surface);
+	color: var(--text);
+}
+
+/* 账号, 分析记录 and 设置: three separate round buttons of one size and
+   style, floating at the top right. */
 .panel-actions {
 	position: fixed;
 	top: 8px;
 	right: 8px;
 	z-index: 3;
 	display: flex;
-	gap: 2px;
-	padding: 2px;
-	border-radius: 999px;
+	gap: 8px;
+}
+
+.panel-actions .icon-button {
+	position: relative;
 	background: rgb(255 255 255 / 0.92);
 	box-shadow: 0 1px 4px rgb(21 47 81 / 0.12);
+}
+
+.panel-actions .icon-button:hover {
+	background: #fff;
+	color: var(--text);
 }
 
 .panel-actions [aria-pressed="true"] {
@@ -734,16 +747,14 @@ body.browsing-history .brand[hidden] ~ .history .history-header {
 	color: var(--blue);
 }
 
-.account-button {
-	position: relative;
-}
-
+/* A signed-in account's photo fills its button. */
 .account-button img {
-	width: 22px;
-	height: 22px;
+	width: 100%;
+	height: 100%;
 	border-radius: 50%;
 	object-fit: cover;
 }
+
 .account-button.has-error::after {
 	position: absolute;
 	top: 2px;
@@ -862,11 +873,6 @@ body.browsing-history .brand[hidden] ~ .history .history-header {
 .account-error {
 	color: var(--error);
 	font-size: calc(12rem / 14);
-}
-
-.icon-button:hover {
-	background: var(--surface);
-	color: var(--text);
 }
 
 /* Leave room for the settings button. */
@@ -1139,7 +1145,7 @@ body.browsing-history .brand[hidden] ~ .history .history-header {
 	gap: 6px;
 	align-items: center;
 	min-height: 24px;
-	padding-right: 108px;
+	padding-right: 116px;
 	font-weight: 600;
 }
 
@@ -1155,7 +1161,7 @@ body.browsing-history .brand[hidden] ~ .history .history-header {
 
 /* Without the brand row, the question heads the panel beside the header buttons. */
 .brand[hidden] + .question {
-	padding-right: 108px;
+	padding-right: 116px;
 }
 
 .ai-mark {

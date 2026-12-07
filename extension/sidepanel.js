@@ -202,10 +202,10 @@ function analyze() {
 
 function render() {
 	renderCurrent();
-	const home = !current || browsingHistory;
-	document.body.classList.toggle("browsing-history", home && Boolean(current));
-	historyButton.ariaPressed = String(home);
-	history.render(home);
+	const overQuestion = browsingHistory && Boolean(current);
+	document.body.classList.toggle("browsing-history", overQuestion);
+	historyButton.ariaPressed = String(overQuestion);
+	history.render(!current || browsingHistory);
 }
 
 /**
