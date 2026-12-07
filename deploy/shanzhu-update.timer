@@ -1,9 +1,9 @@
 [Unit]
-Description=Check for a new 山竹 release every 10 minutes
+Description=Update the 山竹 website and backend from GitHub every 5 minutes
 
 [Timer]
 OnBootSec=2min
-OnUnitActiveSec=10min
+OnUnitActiveSec=5min
 RandomizedDelaySec=60
 Persistent=true
 

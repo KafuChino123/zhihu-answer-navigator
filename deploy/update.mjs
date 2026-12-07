@@ -1,8 +1,13 @@
 #!/usr/bin/env node
 /**
- * Keep the server on the latest GitHub Release, run by deploy/shanzhu-update.timer.
+ * Keep the server up to date with GitHub, run by deploy/shanzhu-update.timer.
  *
- * Website: the release's shanzhu-<version>.zip goes into <site>/download,
+ * Website pages: the repository's site/ folder on SHANZHU_BRANCH, whenever a
+ *   commit there changes it, with no release needed. Files are written into
+ *   <site>; ones a later commit deletes are removed; download/ and backend/
+ *   are never touched. Local .js/.css/.json links in HTML pages get ?v=<commit>
+ *   so browsers don't keep an old copy.
+ * Download: the latest release's shanzhu-<version>.zip goes into <site>/download,
  *   with download/latest.json (version, file, size, date) for the homepage
  *   and download/shanzhu-latest.zip as a stable link to it. The previous zip
  *   stays one more release for anyone mid-download; older ones are removed.
@@ -15,6 +20,7 @@
  *
  * Settings come from the environment (see deploy/shanzhu-update.env):
  *   SHANZHU_REPO      owner/name               KafuChino123/zhihu-answer-navigator
+ *   SHANZHU_BRANCH    branch the pages follow  main
  *   SHANZHU_SITE      website root             /www/wwwroot/shanzhu.chiran.top
  *   SHANZHU_BACKEND   backend directory        <site>/backend
  *   SHANZHU_PROJECT   宝塔 Node project name   shanzhu-backend ("" = no restart)
@@ -22,14 +28,15 @@
  *   SHANZHU_OWNER     owner for written files  www:www
  *   GITHUB_TOKEN      optional, raises the API rate limit
  *
- *   node update.mjs            update if a new release is out
- *   node update.mjs --force    redo the latest release even if done or failed
+ *   node update.mjs            update what changed
+ *   node update.mjs --force    redo the pages and the latest release, even if done or failed
  *   node update.mjs --release <file.json>   use a release object (for testing)
  */
 import { execFileSync } from "node:child_process";
 import {
 	cpSync,
 	existsSync,
+	mkdirSync,
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
@@ -40,10 +47,11 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 
 const env = process.env;
 const REPO = env.SHANZHU_REPO || "KafuChino123/zhihu-answer-navigator";
+const BRANCH = env.SHANZHU_BRANCH || "main";
 const SITE = env.SHANZHU_SITE || "/www/wwwroot/shanzhu.chiran.top";
 const BACKEND = env.SHANZHU_BACKEND || join(SITE, "backend");
 const PROJECT = env.SHANZHU_PROJECT ?? "shanzhu-backend";
@@ -58,6 +66,8 @@ const BACKEND_PATHS = [
 	"extension/vendor",
 ];
 const ZIP = /^shanzhu-[\w.-]+\.zip$/;
+/** Top-level names in the website root that the pages never write or remove. */
+const RESERVED = new Set(["download", "backend", ".user.ini", ".well-known"]);
 
 const args = process.argv.slice(2);
 const force = args.includes("--force");
@@ -110,9 +120,81 @@ async function download(url, path) {
 	writeFileSync(path, Buffer.from(await res.arrayBuffer()));
 }
 
-// Website.
+// Website pages, from the branch.
 
-async function updateSite(release) {
+/** Every file under dir, as paths relative to it. */
+function listFiles(dir, base = dir) {
+	return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+		const path = join(dir, entry.name);
+		if (entry.isDirectory()) return listFiles(path, base);
+		return entry.isFile() ? [relative(base, path)] : [];
+	});
+}
+
+/** Local script, style and data links in a page get the commit, so a cached copy isn't reused. */
+const versionLinks = (html, version) =>
+	html.replace(
+		/(\s(?:src|href)=")(?![a-z][\w+.-]*:|\/\/|#)([^"?#]+\.(?:js|css|json))(?:\?v=[^"#]*)?"/gi,
+		`$1$2?v=${version}"`,
+	);
+
+async function updatePages(state, work) {
+	const commits = await github(
+		`/repos/${REPO}/commits?sha=${encodeURIComponent(BRANCH)}&path=site&per_page=1`,
+	);
+	const sha = commits?.[0]?.sha;
+	if (!sha) {
+		log(`pages: ${REPO}@${BRANCH} has no site/ yet`);
+		return;
+	}
+	if (!force && state.pages === sha) return;
+
+	const source = join(work, "pages");
+	const archive = join(work, "pages.tar.gz");
+	mkdirSync(source, { recursive: true });
+	await download(`https://codeload.github.com/${REPO}/tar.gz/${sha}`, archive);
+	run("tar", ["-xzf", archive, "-C", source, "--strip-components=1"]);
+	const root = join(source, "site");
+	if (!existsSync(join(root, "index.html"))) {
+		throw new Error(`${sha.slice(0, 7)} has no site/index.html`);
+	}
+	const files = listFiles(root).filter((file) => {
+		const top = file.split("/")[0];
+		if (RESERVED.has(top))
+			log(`pages: skipped site/${file}, ${top} is kept for the server`);
+		return !RESERVED.has(top);
+	});
+
+	const version = sha.slice(0, 7);
+	for (const file of files) {
+		const target = join(SITE, file);
+		mkdirSync(dirname(target), { recursive: true });
+		if (file.endsWith(".html")) {
+			writeAtomic(
+				target,
+				versionLinks(readFileSync(join(root, file), "utf8"), version),
+			);
+		} else {
+			cpSync(join(root, file), `${target}.tmp`);
+			renameSync(`${target}.tmp`, target);
+		}
+	}
+	// Only files this updater wrote before are ever removed.
+	const kept = new Set(files);
+	for (const file of state.pageFiles ?? []) {
+		if (kept.has(file) || RESERVED.has(file.split("/")[0])) continue;
+		rmSync(join(SITE, file), { force: true });
+		log(`pages: removed ${file}`);
+	}
+	for (const file of files) chown(join(SITE, file));
+	state.pages = sha;
+	state.pageFiles = files;
+	log(`pages: ${files.length} files from ${BRANCH}@${version}`);
+}
+
+// Download, from the latest release.
+
+async function updateDownload(release) {
 	const asset = release.assets?.find((a) => ZIP.test(a.name));
 	if (!asset) {
 		log(`site: release ${release.tag_name} has no shanzhu-*.zip; skipped`);
@@ -202,13 +284,30 @@ async function healthy(timeoutMs = 40_000) {
 	return false;
 }
 
+/**
+ * Restart the 宝塔 Node project. 宝塔 starts it with nohup in the background,
+ * so it would stay in this run's cgroup, and systemd kills what is left of a
+ * oneshot service once it ends: the backend would pass the health check and
+ * die seconds later. Under systemd it starts in a scope of its own instead.
+ */
 function restart() {
 	if (!PROJECT) return;
-	const out = run("/www/server/panel/pyenv/bin/python", [
+	const command = [
+		"/www/server/panel/pyenv/bin/python",
 		SERVICE,
 		PROJECT,
 		"restart",
-	]);
+	];
+	const out =
+		env.INVOCATION_ID && existsSync("/usr/bin/systemd-run")
+			? run("/usr/bin/systemd-run", [
+					"--scope",
+					"--quiet",
+					"--collect",
+					`--unit=${PROJECT}-${Date.now()}`,
+					...command,
+				])
+			: run(command[0], command.slice(1));
 	if (!/SUCCESS/.test(out)) throw new Error(`restart ${PROJECT}: ${out}`);
 }
 
@@ -305,41 +404,57 @@ async function updateBackend(release, work) {
 // Main.
 
 const state = readState();
-const release = releaseFile
-	? JSON.parse(readFileSync(releaseFile, "utf8"))
-	: await github(`/repos/${REPO}/releases/latest`);
-if (!release) {
-	log(`no release in ${REPO} yet`);
-	process.exit(0);
-}
-const tag = release.tag_name;
 let failed = false;
 
+const pagesWork = mkdtempSync(join(tmpdir(), "shanzhu-pages-"));
 try {
-	await updateSite(release);
+	await updatePages(state, pagesWork);
 } catch (error) {
 	failed = true;
-	log(`site: ${error.message}`);
+	log(`pages: ${error.message}`);
+} finally {
+	rmSync(pagesWork, { recursive: true, force: true });
 }
 
-const skip = !force && (state.backend === tag || state.backendFailed === tag);
-if (!skip) {
-	const work = mkdtempSync(join(tmpdir(), "shanzhu-update-"));
+let release = null;
+try {
+	release = releaseFile
+		? JSON.parse(readFileSync(releaseFile, "utf8"))
+		: await github(`/repos/${REPO}/releases/latest`);
+	if (!release) log(`no release in ${REPO} yet`);
+} catch (error) {
+	failed = true;
+	log(error.message);
+}
+
+if (release) {
+	const tag = release.tag_name;
 	try {
-		await updateBackend(release, work);
-		state.backend = tag;
-		delete state.backendFailed;
+		await updateDownload(release);
 	} catch (error) {
 		failed = true;
-		state.backendFailed = tag;
-		log(`backend: ${error.message}`);
-	} finally {
-		rmSync(work, { recursive: true, force: true });
+		log(`site: ${error.message}`);
 	}
+
+	const skip = !force && (state.backend === tag || state.backendFailed === tag);
+	if (!skip) {
+		const work = mkdtempSync(join(tmpdir(), "shanzhu-update-"));
+		try {
+			await updateBackend(release, work);
+			state.backend = tag;
+			delete state.backendFailed;
+		} catch (error) {
+			failed = true;
+			state.backendFailed = tag;
+			log(`backend: ${error.message}`);
+		} finally {
+			rmSync(work, { recursive: true, force: true });
+		}
+	}
+	state.release = tag;
 }
 
 state.checkedAt = new Date().toISOString();
-state.release = tag;
 run("mkdir", ["-p", dirname(STATE)]);
 writeAtomic(STATE, `${JSON.stringify(state, null, "\t")}\n`);
 process.exit(failed ? 1 : 0);
