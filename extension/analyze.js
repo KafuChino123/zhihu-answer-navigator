@@ -2,6 +2,8 @@
 // closes on unrelated tabs. Progress and results go to chrome.storage.session.
 // With the reader's own keys the worker calls Zhihu and DeepSeek itself;
 // otherwise the hosted service does.
+
+import { ACCOUNT, saveHistory } from "./account.js";
 import { API_BASE } from "./config.js";
 import { askFollowUp, FOLLOW_UP_HISTORY } from "./core/follow-up.js";
 import { readLines } from "./core/lines.js";
@@ -64,15 +66,18 @@ export async function analyze({ questionId, title }) {
 						previous,
 					)
 				: await requestHosted(questionId, title, Boolean(previous));
-			await store.set({
-				[ANALYSIS + questionId]: {
-					questionId,
-					title,
-					analyzedAt: result.analyzedAt,
-					ownKeys: Boolean(ownKeys),
-					result,
-				},
-			});
+			const entry = {
+				questionId,
+				title,
+				analyzedAt: result.analyzedAt,
+				ownKeys: Boolean(ownKeys),
+				result,
+			};
+			await store.set({ [ANALYSIS + questionId]: entry });
+			const { [followUpKey(questionId)]: chat } = await store.get(
+				followUpKey(questionId),
+			);
+			await saveHistory(entry, chat);
 		} catch (error) {
 			await store.set({ [ERROR + questionId]: error.message });
 		}
@@ -201,12 +206,12 @@ export async function followUp({
 			if (!text && !web?.text?.trim()) {
 				throw new Error(web?.error ?? "模型没有返回回复，请重试。");
 			}
-			await store.set({
-				[key]: {
-					turns: [...turns, { ...asked, reply: { text, truncated, web } }],
-					answers,
-				},
-			});
+			const completed = {
+				turns: [...turns, { ...asked, reply: { text, truncated, web } }],
+				answers,
+			};
+			await store.set({ [key]: completed });
+			await saveHistory(entry, completed);
 		} catch (error) {
 			await store.set({
 				[key]: { turns, answers, failed: { ...asked, message: error.message } },
@@ -348,9 +353,13 @@ async function postHosted(path, payload) {
 async function sendHosted(path, payload) {
 	let response;
 	try {
+		const { [ACCOUNT]: account } = await store.get(ACCOUNT);
 		response = await fetch(`${API_BASE}${path}`, {
 			method: "POST",
-			headers: { "Content-Type": "application/json" },
+			headers: {
+				"Content-Type": "application/json",
+				...(account ? { Authorization: `Bearer ${account.token}` } : {}),
+			},
 			body: JSON.stringify(payload),
 		});
 	} catch {

@@ -142,6 +142,13 @@ function authorOf(answerCard) {
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 	if (message.type === "state-changed") refresh();
+	if (message.type === "favorite-question-url") {
+		const canonical = document.querySelector('link[rel="canonical"]')?.href;
+		const openGraph = document.querySelector(
+			'meta[property="og:url"]',
+		)?.content;
+		sendResponse([canonical, openGraph].filter(Boolean));
+	}
 	if (message.type === "answer-author") {
 		const card = document.querySelector(
 			`.AnswerItem[name="${CSS.escape(message.answerId)}"]`,

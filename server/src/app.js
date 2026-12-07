@@ -9,6 +9,7 @@ import { FollowUpRequestSchema } from "../../extension/core/follow-up.js";
 import { analyzeSample, fetchSample } from "../../extension/core/pipeline.js";
 import { STORY_TASKS } from "../../extension/core/story.js";
 import { SuitabilityRequestSchema } from "../../extension/core/suitability.js";
+import { mountAccount } from "./account.js";
 
 const MAX_TITLE_CHARS = 200;
 /**
@@ -36,10 +37,11 @@ const AnalyzeRequestSchema = z.object({
  * @param {() => import("../../extension/core/pipeline.js").Analyzer} getAnalyzer
  *   Resolves live dependencies on demand so fixture mode runs without credentials.
  */
-export function createApp(config, getAnalyzer) {
+export function createApp(config, getAnalyzer, options = {}) {
 	const app = new Hono();
 	const samples = createCache(CACHE_TTL_MS);
 	const analyses = createCache(CACHE_TTL_MS);
+	const account = options.history && mountAccount(app, { config, ...options });
 
 	const keyGenerator = (c) => clientAddress(c, config.TRUST_PROXY);
 	const limit = rateLimiter({
@@ -118,7 +120,16 @@ export function createApp(config, getAnalyzer) {
 		const request = parsed.data;
 		// Only the question's current analysis takes follow-ups; while it is
 		// being redone, that is still the one it replaces.
-		const analysis = await analyses.find(request.questionId);
+		let analysis = await analyses.find(request.questionId);
+		if (!analysis && account && c.req.header("Authorization")) {
+			const session = account.current(c);
+			const saved = options.history.get(
+				session.profile.hash_id,
+				request.questionId,
+			);
+			if (saved?.entry.analyzedAt === request.analyzedAt)
+				analysis = saved.entry.result;
+		}
 		if (!analysis || analysis.analyzedAt !== request.analyzedAt) {
 			throw new AppError(
 				"analysis_expired",

@@ -1,3 +1,4 @@
+import { createAccountPanel } from "./account-panel.js";
 import { createFollowUpPanel } from "./follow-up-panel.js";
 import {
 	cleanQuestionTitle,
@@ -62,6 +63,7 @@ let openedOn;
 let starting;
 /** Set when the active tab moves on, until the panel shows the new page or closes. */
 let switching = false;
+let favoriteTab;
 /**
  * Tabs the panel sent to a web search source, with the question they came
  * from. Until such a tab is back on a question page, the panel stays on that
@@ -91,6 +93,11 @@ const reading = createReadingPanel({
 	openAnswer: (url) => openInTab(url),
 });
 resultEl.before(reading.section);
+createAccountPanel((url, analyzable) => {
+	awayFrom.delete(activeTab.id);
+	favoriteTab = analyzable ? activeTab.id : undefined;
+	chrome.tabs.update(activeTab.id, { url });
+});
 
 /**
  * Show the active tab's question. While the panel follows the tab to another
@@ -107,6 +114,24 @@ async function refresh() {
 	current = id
 		? { id, answerId: parseAnswerId(url), title: cleanQuestionTitle(tab.title) }
 		: (awayFrom.get(tab?.id) ?? null);
+	if (!current && favoriteTab === tab?.id) {
+		if (tab.status !== "complete") return;
+		const candidates = await chrome.tabs
+			.sendMessage(tab.id, { type: "favorite-question-url" })
+			.catch(() => []);
+		if (seq !== refreshSeq) return;
+		const canonical = candidates.find((candidate) =>
+			parseQuestionId(candidate),
+		);
+		if (canonical) {
+			await chrome.tabs.update(tab.id, { url: canonical });
+			return;
+		}
+		favoriteTab = undefined;
+		render();
+		setStatus("无法识别这条收藏对应的问题，请打开问题页面后再分析。", true);
+		return;
+	}
 	if (openedOn === undefined) openedOn = current?.id ?? null;
 	if (switching && !current) {
 		await chrome.sidePanel.close({ windowId });
@@ -128,7 +153,10 @@ function autoAnalyze(tab) {
 	if (current?.id !== openedOn) openedOn = null;
 	// A page still loading may show the previous page's title.
 	if (!current || tab.status !== "complete") return;
-	if (autoAnalyzeMode === "on-open" && current.id !== openedOn) return;
+	const favorite = favoriteTab === tab.id;
+	if (favorite) favoriteTab = undefined;
+	if (!favorite && autoAnalyzeMode === "on-open" && current.id !== openedOn)
+		return;
 	openedOn = null;
 	const id = current.id;
 	if (starting === id) return;

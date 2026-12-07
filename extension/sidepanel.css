@@ -682,6 +682,140 @@ details summary {
 	box-shadow: 0 1px 4px rgb(21 47 81 / 0.12);
 }
 
+.account-button {
+	position: fixed;
+	top: 8px;
+	right: 44px;
+	z-index: 3;
+	background: rgb(255 255 255 / 0.9);
+}
+
+.account-button img {
+	width: 26px;
+	height: 26px;
+	border-radius: 50%;
+	object-fit: cover;
+}
+.account-button.has-error::after {
+	position: absolute;
+	top: 2px;
+	right: 2px;
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: var(--error);
+	content: "";
+}
+
+.account-dialog {
+	width: min(360px, calc(100vw - 32px));
+	max-height: min(70vh, 600px);
+	padding: 0 16px 16px;
+	border: 0;
+	border-radius: 16px;
+	box-shadow: 0 8px 32px rgb(0 0 0 / 0.2);
+}
+
+.account-dialog::backdrop {
+	background: rgb(0 0 0 / 0.3);
+}
+.account-dialog-header,
+.account-profile,
+.account-section-title {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+.account-dialog-header {
+	justify-content: space-between;
+	padding: 8px 0;
+}
+.account-dialog-header h2,
+.account-section-title h3 {
+	margin: 0;
+	font-size: calc(15rem / 14);
+}
+.account-intro,
+.account-empty,
+.account-profile-copy {
+	color: var(--muted);
+	font-size: calc(12rem / 14);
+}
+.account-profile {
+	padding: 8px 0 16px;
+	border-bottom: 1px solid var(--line);
+}
+.account-profile img {
+	width: 44px;
+	height: 44px;
+	border-radius: 50%;
+	object-fit: cover;
+}
+.account-avatar-fallback {
+	display: grid;
+	width: 44px;
+	height: 44px;
+	place-items: center;
+	border-radius: 50%;
+	background: var(--surface);
+	color: var(--muted);
+}
+.account-profile div {
+	flex: 1;
+	min-width: 0;
+}
+.account-profile-copy {
+	margin: 3px 0 0;
+}
+.account-section-title {
+	justify-content: space-between;
+	margin: 18px 0 8px;
+}
+.account-primary,
+.account-more {
+	padding: 8px 14px;
+	border: 0;
+	border-radius: 9px;
+	cursor: pointer;
+}
+.account-primary {
+	background: #1677ff;
+	color: white;
+}
+.account-more {
+	background: #eef4ff;
+	color: #1266df;
+}
+.account-more:hover {
+	background: #e2edff;
+}
+.account-list-item {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	width: 100%;
+	padding: 12px 2px;
+	border: 0;
+	border-bottom: 1px solid var(--line);
+	background: transparent;
+	color: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+.account-list-item:hover {
+	background: var(--surface);
+	color: var(--text);
+}
+.account-arrow {
+	color: var(--muted);
+	flex: none;
+}
+.account-error {
+	color: var(--error);
+	font-size: calc(12rem / 14);
+}
+
 .icon-button:hover {
 	background: var(--surface);
 	color: var(--text);
@@ -973,7 +1107,7 @@ details summary {
 
 /* Without the brand row, the question heads the panel beside the gear. */
 .brand[hidden] + .question {
-	padding-right: 32px;
+	padding-right: 72px;
 }
 
 .ai-mark {
