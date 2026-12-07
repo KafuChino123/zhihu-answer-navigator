@@ -108,7 +108,34 @@ const material = (color, properties = {}) =>
 		specularIntensity: 0.29,
 		...properties,
 	});
-const purple = material(0x7b2b5a, {
+function shellColorMap() {
+	const canvas = Object.assign(document.createElement("canvas"), {
+		width: 2048,
+		height: 1024,
+	});
+	const ctx = canvas.getContext("2d");
+	ctx.fillStyle = "#7b2b5a";
+	ctx.fillRect(0, 0, canvas.width, canvas.height);
+	// The lathe's U axis runs around the opening. On the right flank it points up.
+	ctx.translate(603, 116);
+	ctx.rotate(Math.PI / 2);
+	ctx.fillStyle = "#fff5e5";
+	for (const [x, y, rx, ry, tilt] of [
+		[0, 17, 46, 20, 0],
+		[-43, -18, 14, 16, -0.3],
+		[0, -29, 15, 17, 0],
+		[43, -18, 14, 16, 0.3],
+	]) {
+		ctx.beginPath();
+		ctx.ellipse(x, y, rx, ry, tilt, 0, Math.PI * 2);
+		ctx.fill();
+	}
+	const texture = new T.CanvasTexture(canvas);
+	texture.colorSpace = T.SRGBColorSpace;
+	return texture;
+}
+const purple = material(0xffffff, {
+	map: shellColorMap(),
 	roughness: 0.65,
 	bumpMap: grain,
 	bumpScale: 0.022,
@@ -129,18 +156,15 @@ const leafLight = material(0x98ae59, {
 	bumpMap: grain,
 	bumpScale: 0.021,
 });
-const cream = material(0xfbf2e9, {
+const cream = material(0xfbf9f5, {
 	roughness: 0.82,
 	bumpMap: grain,
 	bumpScale: 0.011,
 });
-const foxNose = material(0x332629, { roughness: 0.4 });
-const innerEar = material(0xe8afad, { roughness: 0.73 });
-const blush = material(0xe9aaa7);
+const foxNose = material(0x211e21, { roughness: 0.68 });
 const blue = material(0x2376dd, { roughness: 0.53 });
 const blueTop = material(0x64a8f3, { roughness: 0.55 });
 const blueInner = material(0x1856ab, { roughness: 0.65 });
-const whiteInk = material(0xfff5e5);
 const bronze = material(0x975f35, { metalness: 0.25, roughness: 0.49 });
 const gold = material(0xc08b4a, { metalness: 0.28, roughness: 0.47 });
 const glass = material(0xf7dfb3, {
@@ -264,15 +288,6 @@ ring(
 	radius * Math.sin(angle) - 0.017,
 	0.045,
 );
-const print = group(shell, 0.68, -0.46, 0.718);
-print.quaternion.setFromUnitVectors(
-	vec(0, 0, 1),
-	vec(0.58, -0.34, 0.74).normalize(),
-);
-ell(print, whiteInk, 0, -0.05, 0, 0.123, 0.078, 0.029);
-ell(print, whiteInk, -0.106, 0.065, 0, 0.045, 0.057, 0.027).rotation.z = 0.29;
-ell(print, whiteInk, 0, 0.108, 0, 0.05, 0.062, 0.025);
-ell(print, whiteInk, 0.103, 0.067, 0, 0.044, 0.058, 0.026).rotation.z = -0.241;
 
 const leaves = group(shell, 0, 1.0, 0);
 ell(leaves, green, -0.32, 0.045, 0.05, 0.42, 0.14, 0.23).rotation.z = 0.27;
@@ -320,8 +335,8 @@ const flame = new T.PointLight(0xffbd6b, 0, 2.1, 2);
 flame.position.set(0, 0.335, 0.205);
 lantern.add(flame);
 
-const cards = group(scene, 0.097, 0.0, 1.1);
-contact(0.17, 1.2, 1.56, 0.94, 0.78);
+const cards = group(scene, 1.43, 0, 0.9);
+contact(cards.position.x, cards.position.z, 1.56, 0.94, 0.78);
 function answer(mat, ink, x, y, z, rotation) {
 	const card = group(cards, x, y, z);
 	card.rotation.set(-0.26, 0, rotation);
@@ -334,21 +349,19 @@ function answer(mat, ink, x, y, z, rotation) {
 	return card;
 }
 answer(paperLilac, inkLavender, -0.14, 0.396, -0.133, 0.16);
-const selected = answer(paperWarm, inkPeach, 0.127, 0.403, -0.023, -0.18);
 answer(softPink, inkLavender, -0.025, 0.31, 0.09, -0.08);
+const selected = answer(paperWarm, inkPeach, 0.105, 0.36, 0.19, -0.1);
 
 /* The fox stays on a single skeleton. Front paws share world-space contact targets with the props. */
 const fox = group(scene);
 const foxRig = group(fox);
 foxRig.scale.setScalar(0.84);
-const torso = ell(foxRig, cream, 0, 0.14, -0.08, 0.35, 0.337, 0.51);
-const tail = group(foxRig, -0.03, 0.14, -0.45);
-ell(tail, cream, 0, 0.14, -0.16, 0.2, 0.23, 0.3).rotation.x = 0.64;
-ell(tail, cream, 0, 0.27, -0.29, 0.157, 0.176, 0.23).rotation.x = 0.62;
-const head = group(foxRig, 0, 0.453, 0.268);
-ell(head, cream, 0, 0, 0.0, 0.475, 0.386, 0.407);
-ell(head, cream, 0, -0.118, 0.287, 0.359, 0.23, 0.254);
-ell(head, foxNose, 0, -0.062, 0.516, 0.105, 0.061, 0.058);
+// The character sheet gives Liu Kanshan one continuous outline from ear to hip.
+const coat = group(foxRig);
+box(coat, cream, 0, 0.48, 0, 0.82, 1.09, 0.67, 0.19);
+const tail = ell(foxRig, cream, 0, 0.12, -0.35, 0.13, 0.14, 0.19);
+box(coat, cream, 0, 0.72, 0.38, 0.41, 0.29, 0.53, 0.12);
+ell(coat, foxNose, 0, 0.755, 0.632, 0.195, 0.169, 0.125);
 function earGeometry(width, height, depth) {
 	const shape = new T.Shape();
 	shape.moveTo(-width * 0.53, 0);
@@ -374,36 +387,18 @@ function earGeometry(width, height, depth) {
 	return geometry;
 }
 for (const sign of [-1, 1]) {
-	const ear = group(head, sign * 0.294, 0.242, -0.044);
-	ear.rotation.set(-0.1, sign * 0.1, sign * -0.16);
-	mesh(ear, earGeometry(0.322, 0.315, 0.112), cream);
-	mesh(ear, earGeometry(0.205, 0.208, 0.034), innerEar, 0, 0.047, 0.069);
-	ell(
-		head,
-		foxNose,
-		sign * 0.202,
-		0.027,
-		0.345,
-		0.052,
-		0.074,
-		0.032,
-	).rotation.y = sign * 0.3;
-	ell(
-		head,
-		blush,
-		sign * 0.306,
-		-0.071,
-		0.322,
-		0.064,
-		0.036,
-		0.014,
-	).rotation.y = sign * 0.43;
+	const ear = group(coat, sign * 0.268, 0.965, -0.03);
+	ear.rotation.z = sign * -0.24;
+	mesh(ear, earGeometry(0.275, 0.21, 0.12), cream);
+	ell(coat, foxNose, sign * 0.267, 0.807, 0.328, 0.041, 0.045, 0.027);
 }
 const limbs = [];
+const legSegment = 0.38;
 for (const sign of [-1, 1]) {
 	limbs.push({
 		sign,
-		fore: ell(foxRig, cream, 0, 0, 0, 0.13, 0.3, 0.127),
+		upper: ell(foxRig, cream, 0, 0, 0, 0.135, legSegment / 2 + 0.045, 0.13),
+		fore: ell(foxRig, cream, 0, 0, 0, 0.105, legSegment / 2 + 0.045, 0.108),
 		paw: ell(foxRig, cream, 0, 0, 0, 0.137, 0.107, 0.157),
 		hind: ell(foxRig, cream, sign * 0.217, -0.11, -0.26, 0.151, 0.143, 0.213),
 	});
@@ -411,17 +406,34 @@ for (const sign of [-1, 1]) {
 const foxShadow = contact(boxX, 0.04, 1.12, 0.75, 0.65);
 const up = vec(0, 1, 0);
 function arm(limb, contactWorld, weight, stretch) {
-	const shoulder = vec(limb.sign * 0.235, 0.15, 0.21);
+	const shoulder = vec(limb.sign * 0.29, 0.53, 0.195);
+	coat.localToWorld(shoulder);
+	foxRig.worldToLocal(shoulder);
 	const paw = vec(
 		limb.sign * 0.25,
-		-0.06 + stretch * 0.24,
+		0.25 + stretch * 0.24,
 		0.44 + stretch * 0.3,
 	);
 	if (weight > 0) paw.lerp(foxRig.worldToLocal(contactWorld.clone()), weight);
 	const direction = paw.clone().sub(shoulder);
-	limb.fore.position.copy(shoulder).lerp(paw, 0.53);
-	limb.fore.quaternion.setFromUnitVectors(up, direction.clone().normalize());
-	limb.fore.scale.set(0.111, direction.length() * 0.58 + 0.06, 0.109);
+	const reach = Math.min(direction.length(), 2 * legSegment);
+	direction.normalize();
+	paw.copy(shoulder).addScaledVector(direction, reach);
+	// Fold the elbow back and slightly out, keeping both bones the same length.
+	const bend = vec(limb.sign * 0.32, -0.25, -1);
+	bend.addScaledVector(direction, -bend.dot(direction)).normalize();
+	const elbow = shoulder.clone().lerp(paw, 0.5);
+	elbow.addScaledVector(bend, Math.sqrt(legSegment ** 2 - (reach / 2) ** 2));
+	limb.upper.position.copy(shoulder).lerp(elbow, 0.5);
+	limb.upper.quaternion.setFromUnitVectors(
+		up,
+		elbow.clone().sub(shoulder).normalize(),
+	);
+	limb.fore.position.copy(elbow).lerp(paw, 0.5);
+	limb.fore.quaternion.setFromUnitVectors(
+		up,
+		paw.clone().sub(elbow).normalize(),
+	);
 	limb.paw.position.copy(paw);
 	limb.paw.rotation.y = limb.sign * 0.2;
 	limb.hind.position.set(
@@ -435,6 +447,28 @@ function arm(limb, contactWorld, weight, stretch) {
 let width = 1440;
 let height = 900;
 let vertical = false;
+const jumpStart = 1.1;
+const touchDown = 2.18;
+const seated = 2.39;
+const jump = new T.CubicBezierCurve3(
+	vec(boxX + 0.12, 1.04, 0.56),
+	vec(-0.95, 2.88, 0.94),
+	vec(1.17, 2.32, 2.08),
+	vec(0.89, 0.65, 0.76),
+);
+const lowSeat = vec(0.822, 0.35, 0.45);
+// Carry the incoming velocity across the lip, then decelerate into the seat.
+const landing = new T.CubicBezierCurve3(
+	jump.v3,
+	jump.v3
+		.clone()
+		.addScaledVector(
+			jump.v3.clone().sub(jump.v2),
+			(seated - touchDown) / (touchDown - jumpStart),
+		),
+	lowSeat,
+	lowSeat,
+);
 function resize(w, h, mobile) {
 	width = w;
 	height = h;
@@ -443,75 +477,98 @@ function resize(w, h, mobile) {
 }
 function frame(seconds) {
 	const t = Math.min(duration, Math.max(0, seconds));
-	const lid = ease(0.45, 1.28, t);
+	const lid = ease(0.3, 0.86, t);
 	const shake =
 		Math.sin((t - 0.2) * 29) * ease(0.2, 0.54, t) * (1 - ease(0.72, 1.15, t));
 	hinge.rotation.x = -1.86 * lid - 0.57 * ease(1.45, 2.43, t) + 0.056 * shake;
 	boxBody.rotation.z = 0.038 * shake;
 	boxBody.position.y = 0.014 * shake;
-	const launch = ease(0.84, 2.22, t);
-	const takeoff = Math.sin(Math.PI * launch);
-	const gather = ease(2.1, 2.9, t);
-	let foxX = mix(boxX, 0.87, launch);
-	let foxY = mix(0.062, 0.678, ease(0.39, 0.97, t));
-	foxY = mix(foxY, 1.03, launch) + 1.24 * takeoff;
-	let foxZ = mix(-0.32, 1.22, launch);
-	foxX = mix(foxX, 0.952, gather);
-	foxY = mix(foxY, 0.7, gather);
-	foxZ = mix(foxZ, 0.284, gather);
-	fox.position.set(foxX, foxY, foxZ);
-	const moveYaw = mix(-0.12, 1.3, ease(0.73, 1.42, t));
-	const turnIn = mix(moveYaw, 2.85, ease(1.51, 2.38, t));
-	fox.rotation.y = mix(turnIn, 5.73, ease(2.38, 2.98, t));
-	foxRig.rotation.z = 0.13 * takeoff;
-	foxRig.rotation.x = -0.13 * takeoff;
-	const squat = ease(2.18, 2.59, t) * (1 - ease(2.6, 2.96, t));
-	torso.scale.y = 0.337 * (1 + 0.075 * takeoff - 0.11 * squat);
-	tail.rotation.x = 0.34 * takeoff + 0.48 * gather;
-	tail.position.z = -0.45 - 0.034 * gather;
-	head.rotation.y = -0.1 * ease(3.08, 4.22, t);
-	head.rotation.x =
-		0.13 * ease(2.99, 3.73, t) -
-		0.22 * ease(4.04, 4.97, t) +
-		0.14 * ease(5.26, 6.1, t);
-	head.rotation.z = 0.035 * Math.sin(t * 2.1);
-	foxShadow.position.set(foxX, 0.004, foxZ);
+	const emerge = ease(0.58, 0.96, t);
+	const coil = ease(0.92, 1.02, t) * (1 - ease(1.02, 1.14, t));
+	const extend = ease(1.02, 1.31, t) * (1 - ease(1.4, 1.68, t));
+	const glide = ease(1.17, 1.46, t) * (1 - ease(1.7, 2.08, t));
+	const tuck = ease(1.62, 1.96, t) * (1 - ease(2.18, 2.46, t));
+	const cushion = ease(2.12, 2.36, t) * (1 - ease(2.39, 2.66, t));
+	if (t < jumpStart) {
+		const rim = ease(0.79, 1.05, t);
+		fox.position.set(
+			mix(boxX, jump.v0.x, rim),
+			mix(0.292, jump.v0.y, emerge),
+			mix(-0.13, jump.v0.z, rim),
+		);
+	} else if (t < touchDown) {
+		const phase = (t - jumpStart) / (touchDown - jumpStart);
+		const pushOff = Math.min(1, phase / 0.12);
+		jump.getPoint(phase * (1 - (1 - pushOff) ** 2), fox.position);
+	} else {
+		landing.getPoint(
+			Math.min(1, (t - touchDown) / (seated - touchDown)),
+			fox.position,
+		);
+		fox.position.y += 0.03 * ease(seated, 2.62, t);
+	}
+	const lean = ease(2.95, 3.62, t);
+	const lift = ease(3.72, 4.73, t);
+	foxRig.scale.y = mix(0.46, 0.84, emerge);
+	const moveYaw = mix(-0.12, 1.04, ease(0.7, 1.12, t));
+	const turnIn = mix(moveYaw, 2.38, ease(1.44, 1.88, t));
+	fox.rotation.y = mix(turnIn, 5.86 - 2 * Math.PI, ease(1.9, 2.86, t));
+	foxRig.rotation.z = 0.08 * coil - 0.18 * glide + 0.14 * tuck;
+	foxRig.rotation.x = -0.1 * coil + 0.46 * extend + 0.46 * glide + 0.2 * tuck;
+	coat.scale.set(
+		1 + 0.06 * (coil + cushion),
+		1 - 0.21 * coil + 0.1 * extend - 0.18 * cushion,
+		1,
+	);
+	tail.rotation.x = 0.42 * glide - 0.28 * tuck;
+	// The haunches stay planted on the lower rim after the landing.
+	coat.rotation.y = -0.18 * lean + 0.3 * ease(4.75, 5.75, t);
+	coat.rotation.x = 0.055 * lean - 0.045 * lift;
+	foxShadow.position.set(fox.position.x, 0.004, fox.position.z);
 	foxShadow.material.opacity =
-		0.6 * (1 - takeoff * 0.82) * ease(0.83, 1.09, t) * (1 - ease(2.22, 2.8, t));
+		0.6 *
+		(1 - glide * 0.82) *
+		ease(jumpStart, 1.31, t) *
+		(1 - ease(touchDown, 2.6, t));
 
 	const bump = ease(2.16, 2.34, t) * (1 - ease(2.42, 2.92, t));
 	shellPivot.rotation.z =
 		-0.082 * bump + 0.037 * ease(2.54, 2.68, t) * (1 - ease(2.7, 3.08, t));
 	shellPivot.position.x = shellX + 0.053 * bump;
 	leaves.rotation.z = 0.045 * Math.sin((t - 2.18) * 15) * bump;
-	const lift = ease(3.68, 4.77, t);
-	const swing = Math.sin((t - 3.68) * 12) * lift * (1 - ease(4.89, 5.69, t));
+	const swing = Math.sin((t - 3.72) * 9) * lift * (1 - ease(4.77, 5.5, t));
 	lantern.position.set(
-		mix(-0.482, 0.188, lift),
-		mix(0.01, 0.91, lift) + 0.032 * swing,
-		mix(0.93, 0.78, lift),
+		mix(0.2, 0.21, lift),
+		mix(0.01, 0.5, lift),
+		mix(0.88, 0.73, lift),
 	);
-	lantern.rotation.z = 0.115 * swing - 0.14 * lift;
+	lantern.rotation.z = 0.08 * swing + 0.08 * lift;
 	lanternShadow.material.opacity = 0.78 * (1 - lift);
 	lanternShadow.position.x = lantern.position.x;
 	lanternShadow.position.z = lantern.position.z;
 	const light = ease(4.29, 4.75, t) * (1 + 0.028 * Math.sin((t - 4.4) * 8));
 	flame.intensity = 4.15 * light;
 	glass.emissiveIntensity = 0.81 * light;
-	const pick = ease(4.95, 5.94, t);
+	const pick = ease(5.04, 6.04, t);
+	const reveal = ease(5.25, 6.12, t);
 	selected.position.set(
-		0.127 - 0.11 * pick,
-		0.403 + 0.36 * pick,
-		-0.023 + 0.14 * pick,
+		0.105 + 0.24 * reveal,
+		0.36 + 0.52 * pick,
+		0.19 + 0.09 * pick,
 	);
-	selected.rotation.set(-0.26 + 0.2 * pick, 0, -0.18 + 0.19 * pick);
-	const lampReach = ease(3.17, 3.68, t);
-	const cardReach = ease(4.3, 4.96, t);
+	selected.rotation.set(
+		-0.26 + 0.25 * reveal,
+		-0.14 * reveal,
+		-0.1 + 0.26 * reveal,
+	);
+	const lampReach = ease(3.08, 3.62, t);
+	const cardReach = ease(4.5, 4.98, t);
 	scene.updateMatrixWorld(true);
-	const lampHandle = lantern.localToWorld(vec(0.035, 0.637, 0.02));
-	const cardCorner = selected.localToWorld(vec(0.393, 0.244, 0.06));
-	arm(limbs[0], lampHandle, lampReach, takeoff);
-	arm(limbs[1], cardCorner, cardReach, takeoff);
+	const lampHandle = lantern.localToWorld(vec(0.025, 0.71, 0.01));
+	const cardCorner = selected.localToWorld(vec(-0.44, 0.18, 0.032));
+	const stride = 0.82 * extend + 0.28 * glide - 0.54 * tuck;
+	arm(limbs[0], lampHandle, lampReach, stride - 0.14 * glide);
+	arm(limbs[1], cardCorner, cardReach, stride + 0.14 * glide);
 
 	camera.position.set(2.48, 3.74, 12.4);
 	camera.lookAt(0.05, vertical ? 1.11 : 0.89, 0.0);
