@@ -630,15 +630,53 @@ details summary {
 	box-shadow: 0 3px 10px #152f5140;
 }
 
+/* The home view: 分析记录 under the hint, or in place of the question. */
+.history {
+	display: grid;
+	gap: 8px;
+}
+
+.question:has(.hint) ~ .history {
+	padding-top: 12px;
+	border-top: 1px solid var(--line);
+}
+
+.history-header {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.history-header h2 {
+	margin: 0;
+	font-size: calc(15rem / 14);
+}
+
+body.browsing-history
+	:is(.question, .actions, .status, .reading, .result, .chat-dock) {
+	display: none;
+}
+
+/* With the question hidden, 分析记录 heads the panel beside the header buttons. */
+body.browsing-history .brand[hidden] ~ .history .history-header {
+	padding-right: 108px;
+}
+
 .history-note,
 .history-empty {
-	margin: 0 0 8px;
+	margin: 0;
 	color: var(--muted);
 	font-size: calc(12rem / 14);
 }
 
+.history-empty {
+	padding: 0 8px;
+}
+
 .history-list {
-	margin: 0;
+	/* Items pad their hover background; the text lines up with the heading. */
+	margin: 0 -8px;
 	padding: 0;
 	list-style: none;
 	display: grid;
@@ -677,35 +715,32 @@ details summary {
 	color: var(--muted);
 }
 
-.settings-button {
+/* 账号, 分析记录 and 设置 share one bar floating at the top right. */
+.panel-actions {
 	position: fixed;
 	top: 8px;
 	right: 8px;
 	z-index: 3;
-	background: rgb(255 255 255 / 0.9);
+	display: flex;
+	gap: 2px;
+	padding: 2px;
+	border-radius: 999px;
+	background: rgb(255 255 255 / 0.92);
 	box-shadow: 0 1px 4px rgb(21 47 81 / 0.12);
 }
 
-.account-button,
-.history-button {
-	position: fixed;
-	top: 8px;
-	z-index: 3;
-	background: rgb(255 255 255 / 0.9);
-}
-
-/* Right to left: settings, 分析记录, account. */
-.history-button {
-	right: 44px;
+.panel-actions [aria-pressed="true"] {
+	background: #eaf3ff;
+	color: var(--blue);
 }
 
 .account-button {
-	right: 80px;
+	position: relative;
 }
 
 .account-button img {
-	width: 26px;
-	height: 26px;
+	width: 22px;
+	height: 22px;
 	border-radius: 50%;
 	object-fit: cover;
 }

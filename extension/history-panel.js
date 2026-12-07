@@ -48,17 +48,22 @@ export function formatWhen(time, now = Date.now()) {
 }
 
 /**
- * The 分析记录 dialog, opened from the header.
- * @param {{ store: Record<string, any>, currentId: () => string | undefined, open: (id: string) => void }} options
- *   `store` is the panel's live copy of session storage.
+ * The 分析记录 section of the panel's home view.
+ * @param {{ store: Record<string, any>, currentId: () => string | undefined, open: (id: string) => void, back: () => void }} options
+ *   `store` is the panel's live copy of session storage. `back` returns from
+ *   the home view to the current question.
  */
-export function createHistoryPanel({ store, currentId, open }) {
-	const dialog = document.getElementById("history-dialog");
+export function createHistoryPanel({ store, currentId, open, back }) {
+	const section = document.getElementById("history");
+	const backButton = document.getElementById("history-back");
 	const note = document.getElementById("history-note");
 	const list = document.getElementById("history-list");
 
-	function render() {
-		if (!dialog.open) return;
+	function render(visible) {
+		section.hidden = !visible;
+		if (!visible) return;
+		const shown = currentId();
+		backButton.hidden = !shown;
 		note.replaceChildren(
 			...(store[ACCOUNT]
 				? ["分析和追问会保存到你的知乎账号。"]
@@ -69,10 +74,7 @@ export function createHistoryPanel({ store, currentId, open }) {
 							{
 								type: "button",
 								className: "link-button",
-								onclick: () => {
-									dialog.close();
-									document.getElementById("open-account").click();
-								},
+								onclick: () => document.getElementById("open-account").click(),
 							},
 							"连接知乎",
 						),
@@ -86,7 +88,6 @@ export function createHistoryPanel({ store, currentId, open }) {
 			);
 			return;
 		}
-		const shown = currentId();
 		list.replaceChildren(
 			...items.map(({ id, title, busy, type, analyzedAt, turns }) =>
 				el(
@@ -98,10 +99,7 @@ export function createHistoryPanel({ store, currentId, open }) {
 							type: "button",
 							className: "history-item",
 							ariaCurrent: id === shown ? "page" : null,
-							onclick: () => {
-								dialog.close();
-								if (id !== shown) open(id);
-							},
+							onclick: () => (id === shown ? back() : open(id)),
 						},
 						el("span", { className: "history-title" }, title),
 						el(
@@ -124,12 +122,6 @@ export function createHistoryPanel({ store, currentId, open }) {
 		);
 	}
 
-	document.getElementById("open-history").addEventListener("click", () => {
-		dialog.showModal();
-		render();
-	});
-	document
-		.getElementById("close-history")
-		.addEventListener("click", () => dialog.close());
-	return { render };
+	backButton.addEventListener("click", back);
+	return { render, section };
 }

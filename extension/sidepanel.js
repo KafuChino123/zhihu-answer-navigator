@@ -68,6 +68,9 @@ let favoriteTab;
  * question rather than closing.
  */
 const awayFrom = new Map();
+/** Set while the reader looks at the home view's 分析记录 over a question. */
+let browsingHistory = false;
+const historyButton = document.getElementById("open-history");
 const followUp = createFollowUpPanel(
 	(entry, question, asked) =>
 		chrome.runtime.sendMessage({
@@ -100,6 +103,7 @@ const history = createHistoryPanel({
 	store,
 	currentId: () => current?.id,
 	open: openQuestion,
+	back: () => browseHistory(false),
 });
 
 /**
@@ -175,6 +179,7 @@ function autoAnalyze(tab) {
  */
 function follow() {
 	switching = true;
+	browsingHistory = false;
 	document.body.classList.add("switching");
 	return refresh();
 }
@@ -197,7 +202,27 @@ function analyze() {
 
 function render() {
 	renderCurrent();
-	history.render();
+	const home = !current || browsingHistory;
+	document.body.classList.toggle("browsing-history", home && Boolean(current));
+	historyButton.ariaPressed = String(home);
+	history.render(home);
+}
+
+/**
+ * Switch between the current question and the home view's 分析记录. The
+ * question's place is saved on the way out and restored on the way back.
+ */
+function browseHistory(show) {
+	if (show) {
+		clearTimeout(saveTimer);
+		saveView();
+	}
+	browsingHistory = show;
+	render();
+	document.scrollingElement.scrollTop =
+		show || !shownEntry
+			? 0
+			: (store[VIEW + shownEntry.questionId]?.scrollTop ?? 0);
 }
 
 function renderCurrent() {
@@ -309,7 +334,7 @@ function showEntry(entry) {
 
 /** Save the reader's place in the shown result: scroll offset and expanded sections. */
 function saveView() {
-	if (!shownEntry) return;
+	if (!shownEntry || browsingHistory) return;
 	const key = VIEW + shownEntry.questionId;
 	store[key] = {
 		analyzedAt: shownEntry.analyzedAt,
@@ -381,6 +406,10 @@ chrome.storage.session.onChanged.addListener((changes) => {
 	if (!keys.every((key) => key.startsWith(VIEW))) render();
 });
 analyzeButton.addEventListener("click", analyze);
+historyButton.addEventListener("click", () => {
+	if (current) browseHistory(!browsingHistory);
+	else history.section.scrollIntoView({ behavior: "smooth" });
+});
 let saveTimer;
 document.addEventListener("scroll", () => {
 	clearTimeout(saveTimer);
