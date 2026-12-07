@@ -2,6 +2,7 @@ import {
 	ACCOUNT,
 	ACCOUNT_ERROR,
 	accountRequest,
+	fetchFavoriteFolders,
 	login,
 	logout,
 } from "./account.js";
@@ -17,6 +18,8 @@ export function createAccountPanel(openFavorite) {
 	let account;
 	let error;
 	let folders;
+	let favoritesError;
+	let refreshingToken;
 	let selected;
 	let items = [];
 	let nextOffset;
@@ -52,29 +55,84 @@ export function createAccountPanel(openFavorite) {
 		}
 	}
 
-	async function loadFolders() {
-		const result = await accountRequest("/api/account/favorites");
-		folders = result.folders;
+	function setAccount(nextAccount) {
+		if (account?.token !== nextAccount?.token) {
+			folders = undefined;
+			favoritesError = undefined;
+			selected = undefined;
+			items = [];
+			nextOffset = undefined;
+		}
+		account = nextAccount;
+	}
+
+	async function refreshFolders() {
+		const session = account;
+		if (!session || refreshingToken === session.token) return;
+		const { token } = session;
+		refreshingToken = token;
+		const key = `favoriteFolders:${session.profile.hash_id}`;
+		if (favoritesError) {
+			favoritesError = undefined;
+			render();
+		}
+		try {
+			const { [key]: cached } = await chrome.storage.local.get(key);
+			if (account?.token !== token) return;
+			if (folders === undefined && cached !== undefined) {
+				folders = cached;
+				render();
+			}
+			const { folders: latest } = await fetchFavoriteFolders(session);
+			if (account?.token !== token) return;
+			const snapshot = JSON.stringify(latest);
+			if (snapshot !== JSON.stringify(cached)) {
+				await chrome.storage.local.set({ [key]: latest });
+			}
+			if (account?.token !== token || snapshot === JSON.stringify(folders))
+				return;
+			folders = latest;
+			if (selected) {
+				selected = folders.find(
+					(folder) => folder.UrlToken === selected.UrlToken,
+				);
+			}
+			render();
+		} catch (cause) {
+			if (account?.token !== token) return;
+			favoritesError = cause.message;
+			render();
+		} finally {
+			if (refreshingToken === token) refreshingToken = undefined;
+		}
 	}
 
 	async function loadFolder(folder, offset = "0") {
+		const token = account.token;
 		const result = await accountRequest(
 			`/api/account/favorites/${folder.UrlToken}?offset=${offset}`,
 		);
+		if (account?.token !== token) return;
+		const currentFolder = folders.find(
+			({ UrlToken }) => UrlToken === folder.UrlToken,
+		);
+		if (!currentFolder || (offset !== "0" && selected !== currentFolder))
+			return;
 		items = offset === "0" ? result.items : [...items, ...result.items];
-		selected = folder;
+		selected = currentFolder;
 		nextOffset = result.nextOffset;
 	}
 
 	function render() {
-		button.classList.toggle("has-error", Boolean(error));
+		const message = error || favoritesError;
+		button.classList.toggle("has-error", Boolean(message));
 		button.innerHTML = "";
 		if (account?.profile.avatar_path) {
 			button.append(el("img", { src: account.profile.avatar_path, alt: "" }));
 		} else {
 			button.innerHTML = defaultIcon;
 		}
-		button.title = error || (account ? account.profile.fullname : "连接知乎");
+		button.title = message || (account ? account.profile.fullname : "连接知乎");
 		const nodes = [];
 		if (!account) {
 			nodes.push(
@@ -93,7 +151,6 @@ export function createAccountPanel(openFavorite) {
 							run(async () => {
 								await login();
 								await restoreHistory();
-								await loadFolders();
 							}),
 					},
 					"连接知乎",
@@ -129,13 +186,7 @@ export function createAccountPanel(openFavorite) {
 							className: "link-button",
 							type: "button",
 							disabled: busy,
-							onclick: () =>
-								run(async () => {
-									await logout();
-									folders = undefined;
-									selected = undefined;
-									items = [];
-								}),
+							onclick: () => run(logout),
 						},
 						"退出",
 					),
@@ -243,16 +294,12 @@ export function createAccountPanel(openFavorite) {
 					nodes.push(
 						el("p", { className: "account-empty" }, "已显示最多 50 个收藏夹。"),
 					);
-			} else if (!busy) {
+			} else if (!busy && !favoritesError) {
 				nodes.push(
 					el(
-						"button",
-						{
-							className: "account-more",
-							type: "button",
-							onclick: () => run(loadFolders),
-						},
-						"读取收藏",
+						"p",
+						{ className: "account-empty", role: "status" },
+						"正在加载收藏……",
 					),
 				);
 			}
@@ -261,26 +308,33 @@ export function createAccountPanel(openFavorite) {
 			nodes.push(
 				el("p", { className: "account-empty", role: "status" }, "正在加载……"),
 			);
-		if (error)
-			nodes.push(el("p", { className: "account-error", role: "alert" }, error));
+		if (message)
+			nodes.push(
+				el("p", { className: "account-error", role: "alert" }, message),
+			);
 		content.replaceChildren(...nodes);
 	}
 
-	button.addEventListener("click", () => {
+	button.addEventListener("click", async () => {
 		dialog.showModal();
+		await ready;
 		render();
+		await refreshFolders();
 	});
 	document
 		.getElementById("close-account")
 		.addEventListener("click", () => dialog.close());
 	chrome.storage.session.onChanged.addListener((changes) => {
-		if (ACCOUNT in changes) account = changes[ACCOUNT].newValue;
+		if (ACCOUNT in changes) setAccount(changes[ACCOUNT].newValue);
 		if (ACCOUNT_ERROR in changes) error = changes[ACCOUNT_ERROR].newValue;
 		if (ACCOUNT in changes || ACCOUNT_ERROR in changes) render();
+		if (ACCOUNT in changes && dialog.open) void refreshFolders();
 	});
-	chrome.storage.session.get([ACCOUNT, ACCOUNT_ERROR]).then((values) => {
-		account = values[ACCOUNT];
-		error = values[ACCOUNT_ERROR];
-		render();
-	});
+	const ready = chrome.storage.session
+		.get([ACCOUNT, ACCOUNT_ERROR])
+		.then((values) => {
+			setAccount(values[ACCOUNT]);
+			error = values[ACCOUNT_ERROR];
+			render();
+		});
 }
