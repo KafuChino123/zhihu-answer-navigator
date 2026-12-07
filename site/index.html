@@ -28,12 +28,23 @@
 					<summary><span aria-hidden="true">+</span>菜单</summary>
 					<ul>
 						<li><a href="#features">了解功能</a></li>
+						<li><a href="#kinds">题型</a></li>
 						<li><a href="#try">在线体验</a></li>
 						<li><a href="#download">下载安装</a></li>
+						<li><a href="https://github.com/KafuChino123/zhihu-answer-navigator">GitHub 源码</a></li>
 					</ul>
 				</details>
+				<ul class="hero-links">
+					<li><a href="#features">了解功能</a></li>
+					<li><a href="#kinds">题型</a></li>
+					<li><a href="#try">在线体验</a></li>
+					<li><a href="#download">下载安装</a></li>
+				</ul>
 			</div>
-			<a class="hero-source" href="https://github.com/KafuChino123/zhihu-answer-navigator">GitHub <span aria-hidden="true">↗</span></a>
+			<div class="hero-nav-end">
+				<a class="hero-source" href="https://github.com/KafuChino123/zhihu-answer-navigator">GitHub <span aria-hidden="true">↗</span></a>
+				<a class="hero-get" href="#download">下载插件</a>
+			</div>
 		</nav>
 	</div>
 
@@ -53,6 +64,7 @@
 		<div class="hero-copy">
 			<p class="hero-platform">Chrome / Edge 浏览器插件</p>
 			<h1><span>一道题，</span><span>也值得多看几面。</span></h1>
+			<p class="hero-description">把同一道知乎问题下的回答按观点分组，点开引用就能读回原文。</p>
 			<div class="cta">
 				<a class="btn main" href="#try">在线体验</a>
 				<a class="btn ghost" href="#download">下载插件</a>
@@ -65,15 +77,15 @@
 </header>
 
 <main id="content" tabindex="-1">
-	<div class="nav-shell">
-		<nav class="wrap feature-nav" aria-label="功能速览">
-			<a href="#viewpoints">观点导航<span aria-hidden="true">↘</span></a>
-			<a href="#follow-up">追问与联网<span aria-hidden="true">↘</span></a>
-			<a href="#story">先别看原文<span aria-hidden="true">↘</span></a>
-			<a href="#account">分析记录<span aria-hidden="true">↘</span></a>
-		</nav>
-	</div>
 	<section class="band" id="features">
+		<div class="nav-shell">
+			<nav class="wrap feature-nav" aria-label="功能速览">
+				<a href="#viewpoints"><i>01</i>观点导航<span aria-hidden="true">↘</span></a>
+				<a href="#follow-up"><i>02</i>追问与联网<span aria-hidden="true">↘</span></a>
+				<a href="#story"><i>03</i>先别看原文<span aria-hidden="true">↘</span></a>
+				<a href="#account"><i>04</i>分析记录<span aria-hidden="true">↘</span></a>
+			</nav>
+		</div>
 		<div class="wrap">
 			<div class="sec-h">
 				<h2 class="serif">看清分歧，读回原文</h2>
@@ -224,21 +236,94 @@
 		</div>
 	</section>
 
-	<section class="band">
+	<section class="band" id="kinds">
 		<div class="wrap">
 			<div class="sec-h">
 				<h2 class="serif">不同的题，分法不一样</h2>
-				<p>买房题适合看立场和条件；推荐相机的题，你可能只想知道谁用过同一款。山竹根据题目和回答选择分组方式。</p>
+				<p>买房题适合看立场和条件；推荐相机的题，你可能只想知道谁用过同一款。山竹根据题目和回答选择分组方式。点一个题型看看。</p>
 			</div>
-			<ul class="types">
-				<li><em>立场分歧</em><b>按主张或适用条件分组</b><span>两边得出不同结论的理由</span></li>
-				<li><em>推荐清单</em><b>推荐同一个对象的放一起</b><span>为什么值得考虑，有什么不足</span></li>
-				<li><em>方法建议</em><b>按做法、阶段或资源分组</b><span>别人解决同一件事用过的办法</span></li>
-				<li><em>亲历体验</em><b>相近的经历放一起</b><span>和自己处境接近的经验</span></li>
-				<li><em>知识解答</em><b>按概念、原理、例子或误区</b><span>自己还没弄明白的那一部分</span></li>
-				<li><em>原因解释</em><b>按不同解释分组</b><span>材料提到了哪些可能的原因</span></li>
-				<li><em>评价分析</em><b>按评价角度分组</b><span>各方面的长处和问题</span></li>
-			</ul>
+			<div class="kinds">
+				<div class="kind-tabs" role="tablist" aria-label="题型">
+					<button class="kind-tab" type="button" role="tab" id="kind-tab-stance" aria-selected="true" aria-controls="kind-stance"><em>立场分歧</em><span>按主张或适用条件分组</span></button>
+					<button class="kind-tab" type="button" role="tab" id="kind-tab-picks" aria-selected="false" aria-controls="kind-picks" tabindex="-1"><em>推荐清单</em><span>推荐同一个对象的放一起</span></button>
+					<button class="kind-tab" type="button" role="tab" id="kind-tab-howto" aria-selected="false" aria-controls="kind-howto" tabindex="-1"><em>方法建议</em><span>按做法、阶段或资源分组</span></button>
+					<button class="kind-tab" type="button" role="tab" id="kind-tab-story" aria-selected="false" aria-controls="kind-story" tabindex="-1"><em>亲历体验</em><span>相近的经历放一起</span></button>
+					<button class="kind-tab" type="button" role="tab" id="kind-tab-explain" aria-selected="false" aria-controls="kind-explain" tabindex="-1"><em>知识解答</em><span>按概念、原理、例子或误区</span></button>
+					<button class="kind-tab" type="button" role="tab" id="kind-tab-why" aria-selected="false" aria-controls="kind-why" tabindex="-1"><em>原因解释</em><span>按不同解释分组</span></button>
+					<button class="kind-tab" type="button" role="tab" id="kind-tab-review" aria-selected="false" aria-controls="kind-review" tabindex="-1"><em>评价分析</em><span>按评价角度分组</span></button>
+				</div>
+				<div class="kind-panel" role="tabpanel" id="kind-stance" aria-labelledby="kind-tab-stance">
+					<small class="kind-label">示例问题</small>
+					<h3>年轻人还有必要买房吗？</h3>
+					<p>看两边各自的理由，和结论成立的条件。</p>
+					<ol class="kind-groups">
+						<li style="--share:100%"><b>工作和城市定下来再买</b><small>17 条回答</small></li>
+						<li style="--share:82%"><b>租房更灵活，钱留给自己</b><small>14 条回答</small></li>
+						<li style="--share:53%"><b>孩子要上学，就得早打算</b><small>9 条回答</small></li>
+					</ol>
+				</div>
+				<div class="kind-panel" role="tabpanel" id="kind-picks" aria-labelledby="kind-tab-picks" hidden>
+					<small class="kind-label">示例问题</small>
+					<h3>第一台相机买什么好？</h3>
+					<p>看为什么值得考虑，又有什么不足。</p>
+					<ol class="kind-groups">
+						<li style="--share:100%"><b>入门全画幅微单</b><small>18 条回答</small></li>
+						<li style="--share:83%"><b>轻便的 APS-C 机身</b><small>15 条回答</small></li>
+						<li style="--share:44%"><b>先用手机，钱留给镜头</b><small>8 条回答</small></li>
+					</ol>
+				</div>
+				<div class="kind-panel" role="tabpanel" id="kind-howto" aria-labelledby="kind-tab-howto" hidden>
+					<small class="kind-label">示例问题</small>
+					<h3>怎样坚持每天早起？</h3>
+					<p>看别人解决同一件事用过的办法。</p>
+					<ol class="kind-groups">
+						<li style="--share:100%"><b>先把睡觉时间定死</b><small>21 条回答</small></li>
+						<li style="--share:62%"><b>早上安排一件想做的事</b><small>13 条回答</small></li>
+						<li style="--share:48%"><b>闹钟放远，起床就开灯</b><small>10 条回答</small></li>
+					</ol>
+				</div>
+				<div class="kind-panel" role="tabpanel" id="kind-story" aria-labelledby="kind-tab-story" hidden>
+					<small class="kind-label">示例问题</small>
+					<h3>读博是一种什么样的体验？</h3>
+					<p>找到和自己处境接近的那几段经历。</p>
+					<ol class="kind-groups">
+						<li style="--share:100%"><b>中途换了导师</b><small>11 条回答</small></li>
+						<li style="--share:82%"><b>延期后顺利毕业</b><small>9 条回答</small></li>
+						<li style="--share:55%"><b>读到一半选择离开</b><small>6 条回答</small></li>
+					</ol>
+				</div>
+				<div class="kind-panel" role="tabpanel" id="kind-explain" aria-labelledby="kind-tab-explain" hidden>
+					<small class="kind-label">示例问题</small>
+					<h3>飞机为什么能飞起来？</h3>
+					<p>补上自己还没弄明白的那一部分。</p>
+					<ol class="kind-groups">
+						<li style="--share:100%"><b>升力从哪里来</b><small>16 条回答</small></li>
+						<li style="--share:50%"><b>流传很广的误区</b><small>8 条回答</small></li>
+						<li style="--share:44%"><b>生活里能看到的例子</b><small>7 条回答</small></li>
+					</ol>
+				</div>
+				<div class="kind-panel" role="tabpanel" id="kind-why" aria-labelledby="kind-tab-why" hidden>
+					<small class="kind-label">示例问题</small>
+					<h3>为什么越来越多年轻人不想生孩子？</h3>
+					<p>看材料提到了哪些可能的原因。</p>
+					<ol class="kind-groups">
+						<li style="--share:100%"><b>养育成本太高</b><small>24 条回答</small></li>
+						<li style="--share:71%"><b>工作时间和职业风险</b><small>17 条回答</small></li>
+						<li style="--share:50%"><b>对生活的期待变了</b><small>12 条回答</small></li>
+					</ol>
+				</div>
+				<div class="kind-panel" role="tabpanel" id="kind-review" aria-labelledby="kind-tab-review" hidden>
+					<small class="kind-label">示例问题</small>
+					<h3>如何评价新版的地铁线路图？</h3>
+					<p>看各方面的长处和问题。</p>
+					<ol class="kind-groups">
+						<li style="--share:100%"><b>换乘信息更清楚</b><small>13 条回答</small></li>
+						<li style="--share:85%"><b>配色不好分辨</b><small>11 条回答</small></li>
+						<li style="--share:46%"><b>站名字号偏小</b><small>6 条回答</small></li>
+					</ol>
+				</div>
+			</div>
+			<p class="caption">示例问题和分组都是虚构的，条数只用来示意比例。</p>
 		</div>
 	</section>
 
@@ -248,7 +333,7 @@
 				<h2 class="serif">用起来顺手的地方</h2>
 				<p>侧栏开着就能一直用，不用每道题重新来一遍。</p>
 			</div>
-			<ul class="types">
+			<ul class="types handy">
 				<li><em>跟着你走</em><b>换题，侧栏跟着换</b><span>在知乎里点进别的问题，侧栏跟着切过去；离开问题页就自己收起。</span></li>
 				<li><em>不会丢</em><b>结果按题保存</b><span>切标签页、换题再回来，分析结果、展开的分组和读到的位置都还在。</span></li>
 				<li><em>重新分析</em><b>不满意就再分一次</b><span>用同一批回答让 AI 重新整理；没成功的话，原来的结果保留不动。</span></li>
@@ -395,5 +480,6 @@
 }
 </script>
 <script src="demo/demo.js" defer></script>
+<script src="page.js" defer></script>
 </body>
 </html>
