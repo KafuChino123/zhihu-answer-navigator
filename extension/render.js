@@ -91,7 +91,7 @@ export function renderAnalysis(
 			),
 			shareBar(n / analyzedCount),
 			prose("points", group.points),
-			// One row: the answers fold out under it, 先别看原文 sits at its end.
+			// One row: the answers fold out under it, 先别看原文 sits beside it.
 			el(
 				"footer",
 				{ className: "group-footer" },

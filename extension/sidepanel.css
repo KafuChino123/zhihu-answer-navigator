@@ -209,6 +209,7 @@ main {
 
 .group-footer {
 	position: relative;
+	anchor-scope: --fold;
 	margin: 8px -12px 0;
 	border-top: 1px solid var(--line);
 }
@@ -231,6 +232,22 @@ details summary {
 	font-size: calc(12rem / 14);
 	color: var(--muted);
 	cursor: pointer;
+}
+
+/* 查看这 N 条回答, an outlined capsule. 先别看原文 is placed against its right
+   edge, so the two stay side by side at the left of the row. */
+.group-footer summary {
+	anchor-name: --fold;
+	width: fit-content;
+	margin: 10px 12px;
+	padding: 3px 12px;
+	border: 1px solid var(--line);
+	border-radius: 999px;
+}
+
+.group-footer summary:hover {
+	border-color: #c9ced6;
+	color: var(--text);
 }
 
 .answers {
@@ -855,13 +872,14 @@ details summary {
 	border: 0;
 }
 
-/* 先别看原文, at the end of the summary row. Both share font and line
-   height, so the 4px offset centers it at any text size. */
+/* 先别看原文, a filled capsule next to the fold capsule. */
 .read-start {
 	position: absolute;
-	top: 4px;
-	right: 10px;
-	padding: 2px 10px;
+	position-anchor: --fold;
+	top: anchor(top);
+	left: calc(anchor(right) + 8px);
+	height: anchor-size(height);
+	padding: 0 12px;
 	border-radius: 999px;
 	background: #eef4ff;
 	color: var(--blue);
@@ -870,10 +888,6 @@ details summary {
 
 .read-start:hover {
 	background: #e2edff;
-}
-
-.group-footer:has(.read-start) summary {
-	padding-right: 112px;
 }
 
 .reading {
