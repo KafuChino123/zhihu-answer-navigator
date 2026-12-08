@@ -48,12 +48,12 @@ export function formatWhen(time, now = Date.now()) {
 
 /**
  * The 分析记录 section of the panel's home view.
- * @param {{ store: Record<string, any>, currentId: () => string | undefined, isConnected: () => boolean, open: (id: string) => void, back: () => void }} options
- *   `store` is the panel's live copy of session storage. `back` returns from
+ * @param {{ readStore: () => Record<string, any>, currentId: () => string | undefined, isConnected: () => boolean, open: (id: string) => void, back: () => void }} options
+ *   `readStore` reads the current account's visible question state. `back` returns from
  *   the home view to the current question.
  */
 export function createHistoryPanel({
-	store,
+	readStore,
 	currentId,
 	isConnected,
 	open,
@@ -86,7 +86,7 @@ export function createHistoryPanel({
 						"后，记录会保存到账号，重新打开浏览器也能找回。",
 					]),
 		);
-		const items = historyItems(store);
+		const items = historyItems(readStore());
 		if (items.length === 0) {
 			list.replaceChildren(
 				el("li", { className: "history-empty" }, "还没有分析过问题。"),

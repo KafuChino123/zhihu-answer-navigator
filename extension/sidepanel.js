@@ -14,6 +14,9 @@ import {
 	followUpKey,
 	PAGE_QUOTE,
 	PENDING,
+	questionKey,
+	questionKeyName,
+	questionState,
 	READING,
 	VIEW,
 } from "./session.js";
@@ -47,6 +50,8 @@ const resultEl = document.getElementById("result");
  * results, running analyses and the reader's place survive closing it.
  */
 const store = await chrome.storage.session.get(null);
+let historyAccountId;
+const historyKey = (key) => questionKey(historyAccountId, key);
 
 /** @type {{ id: string, answerId: string | null, title?: string } | null} */
 let current = null;
@@ -75,6 +80,7 @@ const followUp = createFollowUpPanel(
 	(entry, question, asked) =>
 		chrome.runtime.sendMessage({
 			type: "follow-up",
+			accountId: historyAccountId,
 			request: {
 				questionId: entry.questionId,
 				analyzedAt: entry.analyzedAt,
@@ -100,14 +106,30 @@ const accountPanel = createAccountPanel(
 		favoriteTab = analyzable ? activeTab.id : undefined;
 		chrome.tabs.update(activeTab.id, { url });
 	},
-	() => history.render(!current || browsingHistory),
+	(accountId) => {
+		if (accountId === historyAccountId) return;
+		historyAccountId = accountId;
+		starting = undefined;
+		render();
+	},
 );
 const history = createHistoryPanel({
-	store,
+	readStore: () => questionState(store, historyAccountId),
 	currentId: () => current?.id,
 	isConnected: accountPanel.isConnected,
 	open: openQuestion,
 	back: () => browseHistory(false),
+});
+
+chrome.storage.session.onChanged.addListener((changes) => {
+	const keys = Object.keys(changes);
+	for (const key of keys) {
+		const { newValue } = changes[key];
+		if (newValue === undefined) delete store[key];
+		else store[key] = newValue;
+	}
+	// Saved views only matter when a result is rebuilt.
+	if (!keys.every((key) => questionKeyName(key).startsWith(VIEW))) render();
 });
 
 /**
@@ -171,7 +193,8 @@ function autoAnalyze(tab) {
 	openedOn = null;
 	const id = current.id;
 	if (starting === id) return;
-	if ([ANALYSIS, ERROR, PENDING].some((key) => key + id in store)) return;
+	if ([ANALYSIS, ERROR, PENDING].some((key) => historyKey(key + id) in store))
+		return;
 	analyze();
 }
 
@@ -192,14 +215,20 @@ function follow() {
 function analyze() {
 	if (!current) return;
 	const { id, title } = current;
+	const accountId = historyAccountId;
 	starting = id;
 	chrome.runtime
-		.sendMessage({ type: "analyze", question: { questionId: id, title } })
+		.sendMessage({
+			type: "analyze",
+			accountId,
+			question: { questionId: id, title },
+		})
 		.catch((error) => {
 			// The background never got the request, so nothing else reports it.
-			if (starting === id) starting = undefined;
+			if (accountId === historyAccountId && starting === id)
+				starting = undefined;
 			chrome.storage.session.set({
-				[ERROR + id]: `分析没能开始：${error.message}`,
+				[questionKey(accountId, ERROR + id)]: `分析没能开始：${error.message}`,
 			});
 		});
 }
@@ -226,7 +255,7 @@ function browseHistory(show) {
 	document.scrollingElement.scrollTop =
 		show || !shownEntry
 			? 0
-			: (store[VIEW + shownEntry.questionId]?.scrollTop ?? 0);
+			: (store[historyKey(VIEW + shownEntry.questionId)]?.scrollTop ?? 0);
 }
 
 function renderCurrent() {
@@ -257,10 +286,11 @@ function renderCurrent() {
 		return;
 	}
 
-	const entry = store[ANALYSIS + current.id];
-	if (PENDING + current.id in store) starting = undefined;
-	const busy = PENDING + current.id in store || starting === current.id;
-	const error = store[ERROR + current.id];
+	const entry = store[historyKey(ANALYSIS + current.id)];
+	const pending = historyKey(PENDING + current.id) in store;
+	if (pending) starting = undefined;
+	const busy = pending || starting === current.id;
+	const error = store[historyKey(ERROR + current.id)];
 	questionEl.replaceChildren(
 		el("p", { className: "label" }, "当前问题"),
 		el("h2", {}, entry?.title ?? current.title ?? `问题 ${current.id}`),
@@ -294,9 +324,10 @@ function renderCurrent() {
 			: undefined;
 	followUp.render(
 		entry,
-		entry && store[followUpKey(entry.questionId)],
+		entry && store[historyKey(followUpKey(entry.questionId))],
 		busy,
 		findAnswer(current.answerId),
+		historyAccountId,
 	);
 	const quoteKey = PAGE_QUOTE + activeTab.id;
 	const selection = store[quoteKey];
@@ -331,7 +362,7 @@ function showEntry(entry) {
 				)
 			: []),
 	);
-	const saved = entry && store[VIEW + entry.questionId];
+	const saved = entry && store[historyKey(VIEW + entry.questionId)];
 	// A fresh analysis of the question starts at the top.
 	restoreView(entry && saved?.analyzedAt === entry.analyzedAt ? saved : TOP);
 }
@@ -339,7 +370,7 @@ function showEntry(entry) {
 /** Save the reader's place in the shown result: scroll offset and expanded sections. */
 function saveView() {
 	if (!shownEntry || browsingHistory) return;
-	const key = VIEW + shownEntry.questionId;
+	const key = historyKey(VIEW + shownEntry.questionId);
 	store[key] = {
 		analyzedAt: shownEntry.analyzedAt,
 		scrollTop: document.scrollingElement.scrollTop,
@@ -399,16 +430,6 @@ function setStatus(message, isError = false) {
 	statusEl.classList.toggle("error", isError);
 }
 
-chrome.storage.session.onChanged.addListener((changes) => {
-	const keys = Object.keys(changes);
-	for (const key of keys) {
-		const { newValue } = changes[key];
-		if (newValue === undefined) delete store[key];
-		else store[key] = newValue;
-	}
-	// Saved views only matter when a result is rebuilt.
-	if (!keys.every((key) => key.startsWith(VIEW))) render();
-});
 analyzeButton.addEventListener("click", analyze);
 historyButton.addEventListener("click", () => {
 	if (current) browseHistory(!browsingHistory);

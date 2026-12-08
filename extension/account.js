@@ -79,15 +79,16 @@ export async function accountRequest({ token }, path, options = {}) {
 	}
 }
 
-export async function saveHistory(entry, chat) {
-	const account = await loadAccount();
-	if (!account) return;
+export async function saveHistory(account, entry, chat) {
+	if (!account || (await loadAccount())?.token !== account.token) return;
 	try {
 		await accountRequest(account, `/api/account/history/${entry.questionId}`, {
 			method: "PUT",
 			body: JSON.stringify({ entry, chat: completedChat(chat) }),
 		});
-		await chrome.storage.session.remove(ACCOUNT_ERROR);
+		if ((await loadAccount())?.token === account.token) {
+			await chrome.storage.session.remove(ACCOUNT_ERROR);
+		}
 	} catch (error) {
 		if ((await loadAccount())?.token !== account.token) return;
 		await chrome.storage.session.set({

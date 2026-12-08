@@ -50,11 +50,11 @@ async function notifyTab(tabId) {
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
 	const tab = sender.tab;
 	if (message.type === "analyze") {
-		analyze(message.question);
+		analyze(message.question, message.accountId);
 		return;
 	}
 	if (message.type === "follow-up") {
-		followUp(message.request).then(
+		followUp(message.request, message.accountId).then(
 			() => reply(null),
 			(error) => reply(error.message),
 		);

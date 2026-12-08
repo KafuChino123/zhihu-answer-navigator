@@ -2,7 +2,7 @@ import { MAX_FOLLOW_UP_LENGTH, MAX_QUOTE_LENGTH } from "./core/follow-up.js";
 import { scrollWithRebound } from "./panel-scroll.js";
 import { el, renderCitations, renderStaleCitations } from "./render.js";
 import { parseReply, placeWebCitations } from "./reply-text.js";
-import { followUpKey } from "./session.js";
+import { followUpKey, questionKey } from "./session.js";
 
 /** Gap kept above a new question when the panel scrolls to it, clear of the settings button. */
 const SCROLL_MARGIN = 48;
@@ -540,10 +540,10 @@ export function createFollowUpPanel(send, findAuthor) {
 	 * @param {boolean} busy Whether the analysis is being redone.
 	 * @param {object | undefined} answer The answer open in the tab, if any.
 	 */
-	function render(nextEntry, chat, busy = false, answer) {
+	function render(nextEntry, chat, busy = false, answer, accountId) {
 		const nextKey =
 			nextEntry?.result.provenance === "live"
-				? followUpKey(nextEntry.questionId)
+				? questionKey(accountId, followUpKey(nextEntry.questionId))
 				: undefined;
 		entry = nextEntry;
 		answers = nextEntry?.result.answers ?? [];

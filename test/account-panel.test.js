@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate as nextTurn } from "node:timers/promises";
 import { createAccountPanel } from "../extension/account-panel.js";
+import { questionState } from "../extension/session.js";
 
 class Element {
 	children = [];
@@ -36,7 +37,7 @@ const folder = (title) => ({
 	Url: "https://www.zhihu.com/collection/42",
 });
 
-function createPanel(t, { account, cache = {} } = {}) {
+function createPanel(t, { account, cache = {}, history = {} } = {}) {
 	const button = new Element();
 	const dialog = new Element();
 	const content = new Element();
@@ -47,6 +48,8 @@ function createPanel(t, { account, cache = {} } = {}) {
 		"close-account": new Element(),
 	};
 	const requests = [];
+	const historyRequests = [];
+	const session = {};
 	let accountChanged;
 	Object.assign(globalThis, {
 		document: {
@@ -67,20 +70,36 @@ function createPanel(t, { account, cache = {} } = {}) {
 					},
 				},
 				session: {
-					get: async () => ({}),
+					get: async (key) =>
+						key === null ? { ...session } : { [key]: session[key] },
+					set: async (values) => Object.assign(session, values),
 					onChanged: { addListener() {} },
 				},
 			},
 		},
 	});
+	Object.defineProperty(navigator, "locks", {
+		configurable: true,
+		value: { request: async (_name, callback) => callback() },
+	});
 	t.after(() => {
+		delete navigator.locks;
 		delete globalThis.document;
 		delete globalThis.chrome;
 	});
 	t.mock.method(globalThis, "fetch", (url, options) => {
 		const { pathname } = new URL(url);
+		const token = options.headers.Authorization;
 		if (pathname === "/api/account/history") {
-			return Promise.resolve(Response.json({ items: [] }));
+			historyRequests.push({ token });
+			return Promise.resolve(Response.json({ items: history[token] ?? [] }));
+		}
+		if (
+			pathname.startsWith("/api/account/history/") &&
+			options.method === "PUT"
+		) {
+			historyRequests.push({ token, data: JSON.parse(options.body) });
+			return Promise.resolve(Response.json({ ok: true }));
 		}
 		assert.equal(pathname, "/api/account/favorites");
 		const { promise, resolve, reject } = Promise.withResolvers();
@@ -101,8 +120,13 @@ function createPanel(t, { account, cache = {} } = {}) {
 		content,
 		cache,
 		requests,
-		signIn: (nextAccount) =>
-			accountChanged({ account: { newValue: nextAccount } }),
+		historyRequests,
+		session,
+		signIn(nextAccount) {
+			const oldValue = account;
+			account = nextAccount;
+			accountChanged({ account: { oldValue, newValue: nextAccount } });
+		},
 	};
 }
 
@@ -167,4 +191,44 @@ test("loads automatically on sign-in and keeps different accounts' folders separ
 
 	panel.signIn(undefined);
 	assert.doesNotMatch(panel.content.textContent, /Bob 的收藏夹/);
+});
+
+test("restored account history is never uploaded when another reader signs in", async (t) => {
+	const entry = (questionId) => ({
+		questionId,
+		analyzedAt: 100,
+		result: { provenance: "live" },
+	});
+	const panel = createPanel(t, {
+		account: reader("alice"),
+		history: {
+			"Bearer alice": [
+				{
+					questionId: "123",
+					entry: entry("123"),
+					chat: { turns: [{ question: "Alice's private follow-up" }] },
+				},
+			],
+		},
+	});
+	await nextTurn();
+	assert.deepEqual(panel.historyRequests, [{ token: "Bearer alice" }]);
+	assert.deepEqual(questionState(panel.session, "alice"), {
+		"analysis:123": entry("123"),
+		"follow-up:123": { turns: [{ question: "Alice's private follow-up" }] },
+	});
+
+	panel.signIn(undefined);
+	assert.deepEqual(questionState(panel.session), {});
+	panel.session["analysis:456"] = entry("456");
+	panel.signIn(reader("bob"));
+	await nextTurn();
+
+	assert.deepEqual(panel.historyRequests.slice(1), [
+		{ token: "Bearer bob" },
+		{ token: "Bearer bob", data: { entry: entry("456") } },
+	]);
+	assert.deepEqual(questionState(panel.session, "bob"), {
+		"analysis:456": entry("456"),
+	});
 });

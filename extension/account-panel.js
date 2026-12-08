@@ -8,6 +8,7 @@ import {
 } from "./account.js";
 import { reconcileHistory } from "./account-history.js";
 import { el } from "./render.js";
+import { questionKey, questionState, withQuestionLock } from "./session.js";
 
 /** Account details and the reader's Zhihu favorites. */
 export function createAccountPanel(openFavorite, onAccountChange) {
@@ -47,11 +48,27 @@ export function createAccountPanel(openFavorite, onAccountChange) {
 			session,
 			"/api/account/history",
 		);
-		const local = await chrome.storage.session.get(null);
-		if (account?.token !== session.token) return;
-		const { restore, upload } = reconcileHistory(local, records);
-		if (Object.keys(restore).length) await chrome.storage.session.set(restore);
-		if (!uploadLocal) return;
+		const accountId = session.profile.hash_id;
+		const upload = await withQuestionLock(accountId, async () => {
+			const items = await chrome.storage.session.get(null);
+			if (account?.token !== session.token) return [];
+			const { restore, upload } = reconcileHistory(
+				questionState(items, accountId),
+				records,
+				uploadLocal ? questionState(items) : undefined,
+			);
+			if (Object.keys(restore).length) {
+				await chrome.storage.session.set(
+					Object.fromEntries(
+						Object.entries(restore).map(([key, value]) => [
+							questionKey(accountId, key),
+							value,
+						]),
+					),
+				);
+			}
+			return uploadLocal ? upload : [];
+		});
 		for (const { entry, chat } of upload) {
 			if (account?.token !== session.token) break;
 			await accountRequest(
@@ -77,7 +94,7 @@ export function createAccountPanel(openFavorite, onAccountChange) {
 		account = nextAccount;
 		render();
 		if (!changed) return;
-		onAccountChange();
+		onAccountChange(nextAccount?.profile.hash_id);
 		if (!nextAccount) return;
 		void restoreHistory(nextAccount, uploadLocal).catch((cause) => {
 			if (account?.token !== nextAccount.token) return;
@@ -344,8 +361,10 @@ export function createAccountPanel(openFavorite, onAccountChange) {
 	document
 		.getElementById("close-account")
 		.addEventListener("click", () => dialog.close());
+	let accountChanged = false;
 	chrome.storage.local.onChanged.addListener((changes) => {
 		if (!(ACCOUNT in changes)) return;
+		accountChanged = true;
 		setAccount(changes[ACCOUNT].newValue, true);
 		if (dialog.open) void refreshFolders();
 	});
@@ -359,7 +378,7 @@ export function createAccountPanel(openFavorite, onAccountChange) {
 		chrome.storage.session.get(ACCOUNT_ERROR),
 	]).then(([savedAccount, values]) => {
 		error = values[ACCOUNT_ERROR];
-		setAccount(savedAccount);
+		if (!accountChanged) setAccount(savedAccount);
 	});
 	return { isConnected: () => Boolean(account) };
 }

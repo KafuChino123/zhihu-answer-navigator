@@ -17,8 +17,10 @@ import {
 	ERROR,
 	FOLLOW_UP,
 	followUpKey,
-	idsUnder,
 	PENDING,
+	questionKey,
+	questionKeyName,
+	withQuestionLock,
 } from "./session.js";
 import { loadOwnKeys } from "./settings.js";
 
@@ -31,32 +33,47 @@ const running = new Set();
 // to a worker Chrome stopped mid-request (for example after 30 s without a
 // response). Report those as interrupted before taking new requests.
 const ready = store.get(null).then(async (items) => {
-	const ids = idsUnder(items, PENDING);
-	const interrupted = Object.fromEntries(
-		Object.entries(items)
-			.filter(([key, chat]) => key.startsWith(FOLLOW_UP) && chat.pending)
-			.map(([key, { pending, ...chat }]) => [
-				key,
-				{ ...chat, failed: { ...pending, message: "追问被中断，请重试。" } },
-			]),
-	);
-	for (const id of ids) interrupted[ERROR + id] = "分析被中断，请重试。";
+	const pendingKeys = [];
+	const interrupted = {};
+	for (const [key, value] of Object.entries(items)) {
+		const name = questionKeyName(key);
+		if (name.startsWith(PENDING)) {
+			pendingKeys.push(key);
+			const prefix = key.slice(0, key.length - name.length);
+			interrupted[prefix + ERROR + name.slice(PENDING.length)] =
+				"分析被中断，请重试。";
+		}
+		if (name.startsWith(FOLLOW_UP) && value.pending) {
+			const { pending, ...chat } = value;
+			interrupted[key] = {
+				...chat,
+				failed: { ...pending, message: "追问被中断，请重试。" },
+			};
+		}
+	}
 	if (Object.keys(interrupted).length > 0) await store.set(interrupted);
-	if (ids.length > 0) await store.remove(ids.map((id) => PENDING + id));
+	if (pendingKeys.length > 0) await store.remove(pendingKeys);
 });
 
 /** @param {{ questionId: string, title?: string }} question */
-export async function analyze({ questionId, title }) {
-	if (running.has(questionId)) return;
-	running.add(questionId);
+export async function analyze({ questionId, title }, accountId) {
+	const account = await loadAccount();
+	if (account?.profile.hash_id !== accountId) return;
+	const analysisKey = questionKey(accountId, ANALYSIS + questionId);
+	const pendingKey = questionKey(accountId, PENDING + questionId);
+	const errorKey = questionKey(accountId, ERROR + questionId);
+	const chatKey = questionKey(accountId, followUpKey(questionId));
+	if (running.has(analysisKey)) return;
+	running.add(analysisKey);
 	try {
 		await ready;
-		// With a result already shown, the reader asked to analyze again.
-		const { [ANALYSIS + questionId]: previous } = await store.get(
-			ANALYSIS + questionId,
-		);
-		await store.set({ [PENDING + questionId]: { title } });
-		await store.remove(ERROR + questionId);
+		const previous = await withQuestionLock(accountId, async () => {
+			const { [analysisKey]: entry } = await store.get(analysisKey);
+			await store.set({ [pendingKey]: { title } });
+			await store.remove(errorKey);
+			// With a result already shown, the reader asked to analyze again.
+			return entry;
+		});
 		try {
 			const ownKeys = await loadOwnKeys();
 			const result = ownKeys
@@ -65,7 +82,7 @@ export async function analyze({ questionId, title }) {
 						{ questionId, questionTitle: title },
 						previous,
 					)
-				: await requestHosted(questionId, title, Boolean(previous));
+				: await requestHosted(questionId, title, Boolean(previous), account);
 			const entry = {
 				questionId,
 				title,
@@ -73,17 +90,15 @@ export async function analyze({ questionId, title }) {
 				ownKeys: Boolean(ownKeys),
 				result,
 			};
-			await store.set({ [ANALYSIS + questionId]: entry });
-			const { [followUpKey(questionId)]: chat } = await store.get(
-				followUpKey(questionId),
-			);
-			await saveHistory(entry, chat);
+			await store.set({ [analysisKey]: entry });
+			const { [chatKey]: chat } = await store.get(chatKey);
+			await saveHistory(account, entry, chat);
 		} catch (error) {
-			await store.set({ [ERROR + questionId]: error.message });
+			await store.set({ [errorKey]: error.message });
 		}
 	} finally {
-		running.delete(questionId);
-		await store.remove(PENDING + questionId);
+		running.delete(analysisKey);
+		await store.remove(pendingKey);
 	}
 }
 
@@ -109,50 +124,59 @@ const PROGRESS_INTERVAL_MS = 80;
  * Run a turn against the saved analysis, even if the reader switches tabs or
  * closes the panel. The reply is saved as it streams in.
  */
-export async function followUp({
-	questionId,
-	analyzedAt,
-	question,
-	answerId,
-	quote,
-	author,
-	webSearch,
-}) {
-	const key = followUpKey(questionId);
+export async function followUp(
+	{ questionId, analyzedAt, question, answerId, quote, author, webSearch },
+	accountId,
+) {
+	const account = await loadAccount();
+	if (account?.profile.hash_id !== accountId) {
+		throw new Error("知乎账号已切换，请重新发起追问。");
+	}
+	const key = questionKey(accountId, followUpKey(questionId));
 	if (running.has(key)) return;
 	running.add(key);
 	try {
 		await ready;
-		const analysisKey = ANALYSIS + questionId;
-		const { [analysisKey]: entry, [key]: chat } = await store.get([
-			analysisKey,
-			key,
-		]);
-		if (
-			!entry ||
-			entry.analyzedAt !== analyzedAt ||
-			entry.result.provenance !== "live"
-		) {
-			throw new Error("请先分析当前问题，再继续追问。");
-		}
-
-		const turns = chat?.turns ?? [];
-		const current = entry.result.answers;
-		// Earlier analyses' answers stay only while a turn still cites them.
-		const answers = Object.fromEntries([
-			...turns.map((turn) => [turn.analyzedAt, chat.answers[turn.analyzedAt]]),
-			[
-				analyzedAt,
-				current.map(({ id, url, excerpt }) => ({ id, url, excerpt })),
-			],
-		]);
+		const analysisKey = questionKey(accountId, ANALYSIS + questionId);
 		// Authors only label the quotes for the reader; the model never sees them.
 		const asked = { question, answerId, author, quote, webSearch, analyzedAt };
+		const { entry, current, turns, answers } = await withQuestionLock(
+			accountId,
+			async () => {
+				const { [analysisKey]: entry, [key]: chat } = await store.get([
+					analysisKey,
+					key,
+				]);
+				if (
+					!entry ||
+					entry.analyzedAt !== analyzedAt ||
+					entry.result.provenance !== "live"
+				) {
+					throw new Error("请先分析当前问题，再继续追问。");
+				}
+				const turns = chat?.turns ?? [];
+				const current = entry.result.answers;
+				// Earlier analyses' answers stay only while a turn still cites them.
+				const answers = Object.fromEntries([
+					...turns.map((turn) => [
+						turn.analyzedAt,
+						chat.answers[turn.analyzedAt],
+					]),
+					[
+						analyzedAt,
+						current.map(({ id, url, excerpt }) => ({ id, url, excerpt })),
+					],
+				]);
+				await store.set({
+					[key]: { turns, answers, pending: { ...asked, text: "" } },
+				});
+				return { entry, current, turns, answers };
+			},
+		);
 		const save = (text, web) =>
 			store.set({
 				[key]: { turns, answers, pending: { ...asked, text, web } },
 			});
-		await save("");
 		try {
 			const request = {
 				questionId,
@@ -169,7 +193,7 @@ export async function followUp({
 			};
 			const events = entry.ownKeys
 				? await streamWithOwnKey(entry.result, request)
-				: streamHosted(request);
+				: streamHosted(request, account);
 			let text = "";
 			let truncated = false;
 			/** The searches run, then the cited supplement or why there is none. */
@@ -211,7 +235,7 @@ export async function followUp({
 				answers,
 			};
 			await store.set({ [key]: completed });
-			await saveHistory(entry, completed);
+			await saveHistory(account, entry, completed);
 		} catch (error) {
 			await store.set({
 				[key]: { turns, answers, failed: { ...asked, message: error.message } },
@@ -312,8 +336,8 @@ export async function runStoryTask(task, request) {
 }
 
 /** The hosted reply streams as one JSON event per line. */
-async function* streamHosted(request) {
-	const response = await sendHosted("/api/follow-up", request);
+async function* streamHosted(request, account) {
+	const response = await sendHosted("/api/follow-up", request, account);
 	try {
 		for await (const line of readLines(response.body)) {
 			if (!line.trim()) continue;
@@ -330,12 +354,12 @@ async function* streamHosted(request) {
 }
 
 /** fresh asks the backend for a new analysis instead of the one it cached. */
-async function requestHosted(questionId, questionTitle, fresh) {
-	const body = await postHosted("/api/analyze", {
-		questionId,
-		questionTitle,
-		fresh,
-	});
+async function requestHosted(questionId, questionTitle, fresh, account) {
+	const body = await postHosted(
+		"/api/analyze",
+		{ questionId, questionTitle, fresh },
+		account,
+	);
 	// A backend started before the extension was updated returns an older shape.
 	if (!Array.isArray(body?.judgment) || !body.analyzedAt) {
 		throw new Error("分析服务版本过旧，请重启后端（npm start）后重试。");
@@ -343,15 +367,16 @@ async function requestHosted(questionId, questionTitle, fresh) {
 	return body;
 }
 
-async function postHosted(path, payload) {
-	const body = await (await sendHosted(path, payload)).json().catch(() => null);
+async function postHosted(path, payload, account) {
+	const body = await (await sendHosted(path, payload, account))
+		.json()
+		.catch(() => null);
 	if (!body) throw new Error("分析服务返回了无法读取的结果。");
 	return body;
 }
 
 /** POST to the hosted service; failures carry its reader-facing message. */
-async function sendHosted(path, payload) {
-	const account = await loadAccount();
+async function sendHosted(path, payload, account) {
 	let response;
 	try {
 		response = await fetch(`${API_BASE}${path}`, {
