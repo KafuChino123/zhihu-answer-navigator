@@ -11,7 +11,7 @@ import {
 } from "./settings.js";
 
 document.getElementById("extension-version").textContent =
-	chrome.runtime.getManifest().version;
+	`v${chrome.runtime.getManifest().version}`;
 
 const form = document.getElementById("keys-form");
 const modeEl = document.getElementById("keys-mode");
