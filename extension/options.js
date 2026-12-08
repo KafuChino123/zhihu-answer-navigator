@@ -10,6 +10,9 @@ import {
 	PANEL_FONT_SIZE,
 } from "./settings.js";
 
+document.getElementById("extension-version").textContent =
+	chrome.runtime.getManifest().version;
+
 const form = document.getElementById("keys-form");
 const modeEl = document.getElementById("keys-mode");
 const clearButton = document.getElementById("clear-keys");

@@ -2,7 +2,7 @@ import {
 	ACCOUNT,
 	ACCOUNT_ERROR,
 	accountRequest,
-	fetchFavoriteFolders,
+	loadAccount,
 	login,
 	logout,
 } from "./account.js";
@@ -10,7 +10,7 @@ import { reconcileHistory } from "./account-history.js";
 import { el } from "./render.js";
 
 /** Account details and the reader's Zhihu favorites. */
-export function createAccountPanel(openFavorite) {
+export function createAccountPanel(openFavorite, onAccountChange) {
 	const button = document.getElementById("open-account");
 	const dialog = document.getElementById("account-dialog");
 	const content = document.getElementById("account-content");
@@ -42,21 +42,32 @@ export function createAccountPanel(openFavorite) {
 		}
 	}
 
-	async function restoreHistory() {
-		const { items: records } = await accountRequest("/api/account/history");
+	async function restoreHistory(session, uploadLocal) {
+		const { items: records } = await accountRequest(
+			session,
+			"/api/account/history",
+		);
 		const local = await chrome.storage.session.get(null);
+		if (account?.token !== session.token) return;
 		const { restore, upload } = reconcileHistory(local, records);
 		if (Object.keys(restore).length) await chrome.storage.session.set(restore);
+		if (!uploadLocal) return;
 		for (const { entry, chat } of upload) {
-			await accountRequest(`/api/account/history/${entry.questionId}`, {
-				method: "PUT",
-				body: JSON.stringify({ entry, chat }),
-			});
+			if (account?.token !== session.token) break;
+			await accountRequest(
+				session,
+				`/api/account/history/${entry.questionId}`,
+				{
+					method: "PUT",
+					body: JSON.stringify({ entry, chat }),
+				},
+			);
 		}
 	}
 
-	function setAccount(nextAccount) {
-		if (account?.token !== nextAccount?.token) {
+	function setAccount(nextAccount, uploadLocal = false) {
+		const changed = account?.token !== nextAccount?.token;
+		if (changed) {
 			folders = undefined;
 			favoritesError = undefined;
 			selected = undefined;
@@ -64,6 +75,15 @@ export function createAccountPanel(openFavorite) {
 			nextOffset = undefined;
 		}
 		account = nextAccount;
+		render();
+		if (!changed) return;
+		onAccountChange();
+		if (!nextAccount) return;
+		void restoreHistory(nextAccount, uploadLocal).catch((cause) => {
+			if (account?.token !== nextAccount.token) return;
+			error = cause.message;
+			render();
+		});
 	}
 
 	async function refreshFolders() {
@@ -83,7 +103,10 @@ export function createAccountPanel(openFavorite) {
 				folders = cached;
 				render();
 			}
-			const { folders: latest } = await fetchFavoriteFolders(session);
+			const { folders: latest } = await accountRequest(
+				session,
+				"/api/account/favorites",
+			);
 			if (account?.token !== token) return;
 			const snapshot = JSON.stringify(latest);
 			if (snapshot !== JSON.stringify(cached)) {
@@ -110,6 +133,7 @@ export function createAccountPanel(openFavorite) {
 	async function loadFolder(folder, offset = "0") {
 		const token = account.token;
 		const result = await accountRequest(
+			account,
 			`/api/account/favorites/${folder.UrlToken}?offset=${offset}`,
 		);
 		if (account?.token !== token) return;
@@ -147,11 +171,7 @@ export function createAccountPanel(openFavorite) {
 						className: "account-primary",
 						type: "button",
 						disabled: busy,
-						onclick: () =>
-							run(async () => {
-								await login();
-								await restoreHistory();
-							}),
+						onclick: () => run(login),
 					},
 					"连接知乎",
 				),
@@ -324,17 +344,22 @@ export function createAccountPanel(openFavorite) {
 	document
 		.getElementById("close-account")
 		.addEventListener("click", () => dialog.close());
-	chrome.storage.session.onChanged.addListener((changes) => {
-		if (ACCOUNT in changes) setAccount(changes[ACCOUNT].newValue);
-		if (ACCOUNT_ERROR in changes) error = changes[ACCOUNT_ERROR].newValue;
-		if (ACCOUNT in changes || ACCOUNT_ERROR in changes) render();
-		if (ACCOUNT in changes && dialog.open) void refreshFolders();
+	chrome.storage.local.onChanged.addListener((changes) => {
+		if (!(ACCOUNT in changes)) return;
+		setAccount(changes[ACCOUNT].newValue, true);
+		if (dialog.open) void refreshFolders();
 	});
-	const ready = chrome.storage.session
-		.get([ACCOUNT, ACCOUNT_ERROR])
-		.then((values) => {
-			setAccount(values[ACCOUNT]);
-			error = values[ACCOUNT_ERROR];
-			render();
-		});
+	chrome.storage.session.onChanged.addListener((changes) => {
+		if (!(ACCOUNT_ERROR in changes)) return;
+		error = changes[ACCOUNT_ERROR].newValue;
+		render();
+	});
+	const ready = Promise.all([
+		loadAccount(),
+		chrome.storage.session.get(ACCOUNT_ERROR),
+	]).then(([savedAccount, values]) => {
+		error = values[ACCOUNT_ERROR];
+		setAccount(savedAccount);
+	});
+	return { isConnected: () => Boolean(account) };
 }

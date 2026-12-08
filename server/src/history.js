@@ -1,11 +1,5 @@
-import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
-import { DatabaseSync } from "node:sqlite";
-
 /** Durable analysis and conversation records, keyed by the authorized account. */
-export function openHistory(path) {
-	if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
-	const db = new DatabaseSync(path);
+export function createHistory(db) {
 	db.exec(`
 		CREATE TABLE IF NOT EXISTS history (
 			account_id TEXT NOT NULL,
@@ -60,9 +54,6 @@ export function openHistory(path) {
 			);
 			if (result.changes !== 1)
 				throw new Error("分析记录不存在，无法保存追问。");
-		},
-		close() {
-			db.close();
 		},
 	};
 }

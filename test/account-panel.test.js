@@ -56,16 +56,19 @@ function createPanel(t, { account, cache = {} } = {}) {
 		chrome: {
 			storage: {
 				local: {
-					get: async (key) => ({ [key]: cache[key] }),
+					get: async (key) => ({
+						[key]: key === "account" ? account : cache[key],
+					}),
 					set: async (data) => Object.assign(cache, data),
-				},
-				session: {
-					get: async () => ({ account }),
 					onChanged: {
 						addListener: (listener) => {
 							accountChanged = listener;
 						},
 					},
+				},
+				session: {
+					get: async () => ({}),
+					onChanged: { addListener() {} },
 				},
 			},
 		},
@@ -75,7 +78,11 @@ function createPanel(t, { account, cache = {} } = {}) {
 		delete globalThis.chrome;
 	});
 	t.mock.method(globalThis, "fetch", (url, options) => {
-		assert.equal(new URL(url).pathname, "/api/account/favorites");
+		const { pathname } = new URL(url);
+		if (pathname === "/api/account/history") {
+			return Promise.resolve(Response.json({ items: [] }));
+		}
+		assert.equal(pathname, "/api/account/favorites");
 		const { promise, resolve, reject } = Promise.withResolvers();
 		requests.push({
 			token: options.headers.Authorization,
@@ -84,7 +91,10 @@ function createPanel(t, { account, cache = {} } = {}) {
 		});
 		return promise;
 	});
-	createAccountPanel(() => {});
+	createAccountPanel(
+		() => {},
+		() => {},
+	);
 	return {
 		open: () => button.click(),
 		close: () => dialog.close(),

@@ -3,7 +3,7 @@
 // With the reader's own keys the worker calls Zhihu and DeepSeek itself;
 // otherwise the hosted service does.
 
-import { ACCOUNT, saveHistory } from "./account.js";
+import { clearAccount, loadAccount, saveHistory } from "./account.js";
 import { API_BASE } from "./config.js";
 import { askFollowUp, FOLLOW_UP_HISTORY } from "./core/follow-up.js";
 import { readLines } from "./core/lines.js";
@@ -351,9 +351,9 @@ async function postHosted(path, payload) {
 
 /** POST to the hosted service; failures carry its reader-facing message. */
 async function sendHosted(path, payload) {
+	const account = await loadAccount();
 	let response;
 	try {
-		const { [ACCOUNT]: account } = await store.get(ACCOUNT);
 		response = await fetch(`${API_BASE}${path}`, {
 			method: "POST",
 			headers: {
@@ -367,6 +367,9 @@ async function sendHosted(path, payload) {
 	}
 	if (!response.ok) {
 		const body = await response.json().catch(() => null);
+		if (account && body?.error?.code === "account_auth") {
+			await clearAccount(account.token, body.error.message);
+		}
 		throw new Error(
 			body?.error?.message ?? `分析服务返回错误（HTTP ${response.status}）。`,
 		);

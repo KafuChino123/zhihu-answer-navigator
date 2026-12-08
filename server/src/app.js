@@ -41,7 +41,8 @@ export function createApp(config, getAnalyzer, options = {}) {
 	const app = new Hono();
 	const samples = createCache(CACHE_TTL_MS);
 	const analyses = createCache(CACHE_TTL_MS);
-	const account = options.history && mountAccount(app, { config, ...options });
+	const { accountStore } = options;
+	const account = accountStore && mountAccount(app, { config, ...options });
 
 	const keyGenerator = (c) => clientAddress(c, config.TRUST_PROXY);
 	const limit = rateLimiter({
@@ -123,7 +124,7 @@ export function createApp(config, getAnalyzer, options = {}) {
 		let analysis = await analyses.find(request.questionId);
 		if (!analysis && account && c.req.header("Authorization")) {
 			const session = account.current(c);
-			const saved = options.history.get(
+			const saved = accountStore.history.get(
 				session.profile.hash_id,
 				request.questionId,
 			);

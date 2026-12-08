@@ -94,14 +94,18 @@ const reading = createReadingPanel({
 	openAnswer: (url) => openInTab(url),
 });
 resultEl.before(reading.section);
-createAccountPanel((url, analyzable) => {
-	awayFrom.delete(activeTab.id);
-	favoriteTab = analyzable ? activeTab.id : undefined;
-	chrome.tabs.update(activeTab.id, { url });
-});
+const accountPanel = createAccountPanel(
+	(url, analyzable) => {
+		awayFrom.delete(activeTab.id);
+		favoriteTab = analyzable ? activeTab.id : undefined;
+		chrome.tabs.update(activeTab.id, { url });
+	},
+	() => history.render(!current || browsingHistory),
+);
 const history = createHistoryPanel({
 	store,
 	currentId: () => current?.id,
+	isConnected: accountPanel.isConnected,
 	open: openQuestion,
 	back: () => browseHistory(false),
 });

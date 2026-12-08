@@ -1,5 +1,6 @@
 import { completedChat } from "./account-history.js";
 import { API_BASE } from "./config.js";
+import { AppError } from "./core/errors.js";
 
 export const ACCOUNT = "account";
 export const ACCOUNT_ERROR = "accountError";
@@ -15,8 +16,10 @@ async function request(path, { token, ...options } = {}) {
 	});
 	const body = await response.json();
 	if (!response.ok)
-		throw new Error(
+		throw new AppError(
+			body?.error?.code ?? "account_request",
 			body?.error?.message ?? `请求失败（HTTP ${response.status}）。`,
+			response.status,
 		);
 	return body;
 }
@@ -37,40 +40,56 @@ export async function login() {
 		method: "POST",
 		body: JSON.stringify({ ticket }),
 	});
-	await chrome.storage.session.set({ [ACCOUNT]: account });
+	await chrome.storage.local.setAccessLevel({
+		accessLevel: "TRUSTED_CONTEXTS",
+	});
+	await chrome.storage.session.remove(ACCOUNT_ERROR);
+	await chrome.storage.local.set({ [ACCOUNT]: account });
 	return account.profile;
 }
 
+export async function loadAccount() {
+	const { [ACCOUNT]: account } = await chrome.storage.local.get(ACCOUNT);
+	return account;
+}
+
+export async function clearAccount(token, message) {
+	if ((await loadAccount())?.token !== token) return;
+	await chrome.storage.local.remove(ACCOUNT);
+	if (message) await chrome.storage.session.set({ [ACCOUNT_ERROR]: message });
+	else await chrome.storage.session.remove(ACCOUNT_ERROR);
+}
+
 export async function logout() {
-	const { [ACCOUNT]: account } = await chrome.storage.session.get(ACCOUNT);
-	if (account)
-		await request("/api/account/logout", {
-			method: "POST",
-			token: account.token,
-		});
-	await chrome.storage.session.remove([ACCOUNT, ACCOUNT_ERROR]);
+	const account = await loadAccount();
+	if (!account) return;
+	await request("/api/account/logout", {
+		method: "POST",
+		token: account.token,
+	});
+	await clearAccount(account.token);
 }
 
-export async function accountRequest(path, options = {}) {
-	const { [ACCOUNT]: account } = await chrome.storage.session.get(ACCOUNT);
-	if (!account) throw new Error("请先连接知乎账号。");
-	return request(path, { ...options, token: account.token });
-}
-
-export function fetchFavoriteFolders({ token }) {
-	return request("/api/account/favorites", { token });
+export async function accountRequest({ token }, path, options = {}) {
+	try {
+		return await request(path, { ...options, token });
+	} catch (error) {
+		if (error.code === "account_auth") await clearAccount(token, error.message);
+		throw error;
+	}
 }
 
 export async function saveHistory(entry, chat) {
-	const { [ACCOUNT]: account } = await chrome.storage.session.get(ACCOUNT);
+	const account = await loadAccount();
 	if (!account) return;
 	try {
-		await accountRequest(`/api/account/history/${entry.questionId}`, {
+		await accountRequest(account, `/api/account/history/${entry.questionId}`, {
 			method: "PUT",
 			body: JSON.stringify({ entry, chat: completedChat(chat) }),
 		});
 		await chrome.storage.session.remove(ACCOUNT_ERROR);
 	} catch (error) {
+		if ((await loadAccount())?.token !== account.token) return;
 		await chrome.storage.session.set({
 			[ACCOUNT_ERROR]: `历史记录未保存：${error.message}`,
 		});

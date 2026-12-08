@@ -18,10 +18,10 @@ const tokenSchema = z.object({
 });
 
 /** Mount the OAuth flow and authenticated account resources. */
-export function mountAccount(app, { config, history, fetcher = fetch }) {
+export function mountAccount(app, { config, accountStore, fetcher = fetch }) {
+	const { history, sessions } = accountStore;
 	const pending = new Map();
 	const tickets = new Map();
-	const sessions = new Map();
 
 	function take(map, key) {
 		const item = map.get(key);
@@ -32,10 +32,8 @@ export function mountAccount(app, { config, history, fetcher = fetch }) {
 	function current(c) {
 		const token = c.req.header("Authorization")?.match(/^Bearer (\S+)$/)?.[1];
 		const session = token && sessions.get(token);
-		if (!session || session.expiresAt <= Date.now()) {
-			if (token) sessions.delete(token);
+		if (!session)
 			throw new AppError("account_auth", "知乎登录已失效，请重新登录。", 401);
-		}
 		return session;
 	}
 
@@ -137,7 +135,7 @@ export function mountAccount(app, { config, history, fetcher = fetch }) {
 			accessToken: ticket.accessToken,
 			expiresAt: ticket.tokenExpiresAt,
 		};
-		sessions.set(token, session);
+		sessions.save(token, session);
 		return c.json({ token, profile: session.profile });
 	});
 

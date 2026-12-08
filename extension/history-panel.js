@@ -1,4 +1,3 @@
-import { ACCOUNT } from "./account.js";
 import { el, typeLabel } from "./render.js";
 import { ANALYSIS, followUpKey, idsUnder, PENDING } from "./session.js";
 
@@ -49,11 +48,17 @@ export function formatWhen(time, now = Date.now()) {
 
 /**
  * The 分析记录 section of the panel's home view.
- * @param {{ store: Record<string, any>, currentId: () => string | undefined, open: (id: string) => void, back: () => void }} options
+ * @param {{ store: Record<string, any>, currentId: () => string | undefined, isConnected: () => boolean, open: (id: string) => void, back: () => void }} options
  *   `store` is the panel's live copy of session storage. `back` returns from
  *   the home view to the current question.
  */
-export function createHistoryPanel({ store, currentId, open, back }) {
+export function createHistoryPanel({
+	store,
+	currentId,
+	isConnected,
+	open,
+	back,
+}) {
 	const section = document.getElementById("history");
 	const backButton = document.getElementById("history-back");
 	const note = document.getElementById("history-note");
@@ -65,7 +70,7 @@ export function createHistoryPanel({ store, currentId, open, back }) {
 		const shown = currentId();
 		backButton.hidden = !shown;
 		note.replaceChildren(
-			...(store[ACCOUNT]
+			...(isConnected()
 				? ["分析和追问会保存到你的知乎账号。"]
 				: [
 						"这里是这次浏览器会话里的分析。",
