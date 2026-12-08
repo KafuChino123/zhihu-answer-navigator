@@ -1,12 +1,12 @@
 import { serve } from "@hono/node-server";
 import { AppError } from "../../extension/core/errors.js";
 import { createAnalyzer } from "../../extension/core/pipeline.js";
+import { openAccountStore } from "./account-store.js";
 import { createApp } from "./app.js";
 import { loadConfig } from "./config.js";
-import { openHistory } from "./history.js";
 
 const config = loadConfig();
-const history = openHistory(config.HISTORY_DB_PATH);
+const accountStore = openAccountStore(config.HISTORY_DB_PATH);
 
 let analyzer;
 function getAnalyzer() {
@@ -38,7 +38,7 @@ function getAnalyzer() {
 
 serve(
 	{
-		fetch: createApp(config, getAnalyzer, { history }).fetch,
+		fetch: createApp(config, getAnalyzer, { accountStore }).fetch,
 		port: config.PORT,
 	},
 	(info) => {

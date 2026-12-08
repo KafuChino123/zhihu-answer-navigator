@@ -32,3 +32,16 @@ test("restores saved history while preserving newer local analyses and unsaved t
 	);
 	assert.deepEqual(upload[0].chat, { turns: ["one", "two"] });
 });
+
+test("a remote record cannot replace a follow-up that's still streaming", () => {
+	const analysis = entry("1", 100);
+	const savedChat = { turns: ["completed"] };
+	const local = {
+		"analysis:1": analysis,
+		"follow-up:1": { ...savedChat, pending: { text: "partial response" } },
+	};
+	const { restore } = reconcileHistory(local, [
+		{ questionId: "1", entry: analysis, chat: savedChat },
+	]);
+	assert.deepEqual(restore, {});
+});

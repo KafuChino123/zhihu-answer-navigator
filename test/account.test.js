@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
+import { openAccountStore } from "../server/src/account-store.js";
 import { createApp } from "../server/src/app.js";
 import { loadConfig } from "../server/src/config.js";
-import { openHistory } from "../server/src/history.js";
 
 const config = loadConfig({
 	ZHIHU_OAUTH_APP_ID: "app",
@@ -25,8 +28,14 @@ const post = (app, path, body, token) =>
 		{ incoming: { socket: { remoteAddress: "127.0.0.1" } } },
 	);
 
-test("validates state, keeps Zhihu tokens on the server, and restores saved follow-up context", async () => {
-	const history = openHistory(":memory:");
+test("validates state, resumes an OAuth session after restart, and revokes it on logout", async (t) => {
+	const directory = await mkdtemp(join(tmpdir(), "shanzhu-account-"));
+	const path = join(directory, "history.sqlite");
+	let accountStore = openAccountStore(path);
+	t.after(async () => {
+		accountStore.close();
+		await rm(directory, { recursive: true, force: true });
+	});
 	const calls = [];
 	const fetcher = async (input, init) => {
 		const url = String(input);
@@ -86,7 +95,9 @@ test("validates state, keeps Zhihu tokens on the server, and restores saved foll
 				yield { type: "done", truncated: false };
 			})(),
 	};
-	const app = createApp(config, () => analyzer, { history, fetcher });
+	const openApp = () =>
+		createApp(config, () => analyzer, { accountStore, fetcher });
+	let app = openApp();
 	const missing = await app.request(
 		"/api/account/callback?authorization_code=code",
 	);
@@ -112,6 +123,12 @@ test("validates state, keeps Zhihu tokens on the server, and restores saved foll
 		(await post(app, "/api/account/finish", { ticket })).status,
 		401,
 	);
+	accountStore.close();
+	const persisted = await readFile(path);
+	assert.equal(persisted.includes("zhihu-user-secret"), false);
+	assert.equal(persisted.includes(finished.token), false);
+	accountStore = openAccountStore(path);
+	app = openApp();
 	const auth = { Authorization: `Bearer ${finished.token}` };
 	const folders = await (
 		await app.request("/api/account/favorites", { headers: auth })
@@ -154,10 +171,33 @@ test("validates state, keeps Zhihu tokens on the server, and restores saved foll
 	);
 	assert.equal(outdated.status, 409);
 	assert.equal((await outdated.json()).error.code, "analysis_expired");
-	await post(app, "/api/account/logout", {}, finished.token);
+	assert.equal(
+		(await post(app, "/api/account/logout", {}, finished.token)).status,
+		200,
+	);
+	accountStore.close();
+	accountStore = openAccountStore(path);
+	app = openApp();
 	assert.equal(
 		(await app.request("/api/account", { headers: auth })).status,
 		401,
 	);
-	history.close();
+});
+
+test("an expired OAuth session cannot be restored", (t) => {
+	const accountStore = openAccountStore(":memory:");
+	t.after(() => accountStore.close());
+	let now = 1_000;
+	t.mock.method(Date, "now", () => now);
+	accountStore.sessions.save("reader-session", {
+		expiresAt: 2_000,
+		profile: { hash_id: "reader" },
+		accessToken: "zhihu-authorization",
+	});
+	assert.equal(
+		accountStore.sessions.get("reader-session").profile.hash_id,
+		"reader",
+	);
+	now = 2_000;
+	assert.equal(accountStore.sessions.get("reader-session"), undefined);
 });

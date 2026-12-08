@@ -34,3 +34,40 @@ export const idsUnder = (items, prefix) =>
 	Object.keys(items).flatMap((key) =>
 		key.startsWith(prefix) ? [key.slice(prefix.length)] : [],
 	);
+
+const QUESTION_PREFIXES = [ANALYSIS, PENDING, ERROR, VIEW, FOLLOW_UP];
+const ACCOUNT_QUESTION_PREFIX = "account-history:";
+
+/** Signed-in histories are separate from each other and from the guest's. */
+export function questionKey(accountId, key) {
+	return accountId
+		? `${ACCOUNT_QUESTION_PREFIX}${encodeURIComponent(accountId)}:${key}`
+		: key;
+}
+
+export function questionKeyName(key) {
+	return key.startsWith(ACCOUNT_QUESTION_PREFIX)
+		? key.slice(key.indexOf(":", ACCOUNT_QUESTION_PREFIX.length) + 1)
+		: key;
+}
+
+export function questionState(items, accountId) {
+	const prefix = questionKey(accountId, "");
+	return Object.fromEntries(
+		Object.entries(items).flatMap(([key, value]) => {
+			if (!key.startsWith(prefix)) return [];
+			const name = key.slice(prefix.length);
+			return QUESTION_PREFIXES.some((type) => name.startsWith(type))
+				? [[name, value]]
+				: [];
+		}),
+	);
+}
+
+/** Serialize cloud restores with the start of a local analysis or follow-up. */
+export function withQuestionLock(accountId, update) {
+	return navigator.locks.request(
+		questionKey(accountId, "history-update"),
+		update,
+	);
+}
