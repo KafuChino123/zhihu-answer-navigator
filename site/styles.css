@@ -1522,18 +1522,21 @@ img {
 	display: flex;
 	align-items: center;
 	gap: 12px;
+	margin-bottom: clamp(16px, 3vw, 32px);
 }
 .download-heading img {
 	width: 48px;
 	height: 48px;
 	flex: none;
 }
-.box h2 {
+.download-heading h2 {
 	font-size: clamp(30px, 4.1vw, 54px);
 	line-height: 1.15;
 	letter-spacing: -0.06em;
 }
-.box p,
+.install-method > p,
+.install-help,
+.install-next,
 .list p {
 	color: var(--mute);
 }
@@ -1553,38 +1556,53 @@ img {
 	margin: 0;
 	overflow-wrap: anywhere;
 }
-.install h3 {
+.box h3 {
 	font-size: 23px;
 }
+.install-options,
+.install-method {
+	display: grid;
+	gap: 16px;
+}
+.install-help {
+	font-size: 14px;
+}
+.install-next {
+	margin-top: 4px;
+	padding-top: 16px;
+	border-top: 1px solid var(--line);
+	font-size: 14px;
+}
 .tabs {
-	display: inline-flex;
-	gap: 4px;
-	margin: 12px 0 20px;
-	padding: 4px;
-	border-radius: 11px;
-	background: var(--soft);
+	display: flex;
+	flex-wrap: wrap;
+	column-gap: clamp(12px, 4vw, 28px);
 }
 .tab {
-	min-height: 39px;
-	padding: 0 18px;
+	min-height: 44px;
+	padding: 6px 0 8px;
 	border: 0;
-	border-radius: 8px;
+	border-bottom: 2px solid transparent;
 	background: transparent;
 	color: var(--mute);
 	font-weight: 700;
 	cursor: pointer;
 }
+.tab-recommendation {
+	font-size: 12px;
+}
+.tabs[hidden],
+.install-method[hidden] {
+	display: none;
+}
 .tab[aria-selected="true"] {
-	background: var(--brand);
-	color: var(--on-brand);
+	border-bottom-color: var(--brand);
+	color: var(--brand);
 }
 .list {
 	display: grid;
 	gap: 15px;
 	counter-reset: install-step;
-}
-.list[hidden] {
-	display: none;
 }
 .list li {
 	display: grid;
