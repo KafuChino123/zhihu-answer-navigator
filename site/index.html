@@ -43,7 +43,7 @@
 			</div>
 			<div class="hero-nav-end">
 				<a class="hero-source" href="https://github.com/KafuChino123/zhihu-answer-navigator">GitHub <span aria-hidden="true">↗</span></a>
-				<a class="hero-get" href="#download">下载插件</a>
+				<a class="hero-get" href="#download">安装插件</a>
 			</div>
 		</nav>
 	</div>
@@ -67,7 +67,7 @@
 			<p class="hero-description">把同一道知乎问题下的回答按观点分组，点开引用就能读回原文。</p>
 			<div class="cta">
 				<a class="btn main" href="#try">在线体验</a>
-				<a class="btn ghost" href="#download">下载插件</a>
+				<a class="btn ghost" href="#download">安装插件</a>
 			</div>
 		</div>
 		<button class="hero-playback" type="button" hidden>
@@ -358,45 +358,64 @@
 		</div>
 	</section>
 
-	<section class="band get-band" id="download">
-		<div class="wrap get">
-			<div class="box">
-				<div class="download-heading">
-					<img src="shanzhu.png" alt="" width="48" height="48">
-					<h2 class="serif">下载山竹</h2>
-				</div>
-				<p>插件还没有上架商店。现在请下载 zip 安装包，用开发者模式安装，大约一分钟。</p>
-				<div class="cta"><a class="btn main" id="download-zip" href="download/shanzhu-latest.zip" download>下载安装包（zip）</a></div>
-				<dl class="meta">
-					<dt>版本</dt><dd id="download-version">最新版</dd>
-					<dt>浏览器</dt><dd>Chrome 或 Edge，142 及以上</dd>
-					<dt>分析服务</dt><dd>默认使用团队部署的服务，不用填密钥；也可以在设置里填自己的知乎开放平台 Access Secret 和 DeepSeek API Key</dd>
-					<dt>先别看原文</dt><dd>需要在浏览器里登录知乎</dd>
-					<dt>数据去向</dt><dd>用于分析的回答文字会发给 DeepSeek，或经由团队的分析服务；连接知乎后，你的分析和追问记录保存在团队的服务器上</dd>
-					<dt>连接知乎</dt><dd>可选；用来保存分析记录、浏览收藏夹</dd>
-				</dl>
+	<section class="band get-band" id="download" aria-labelledby="download-title">
+		<div class="wrap">
+			<div class="download-heading">
+				<img src="shanzhu.png" alt="" width="48" height="48">
+				<h2 class="serif" id="download-title">安装山竹</h2>
 			</div>
 
-			<div class="install">
-				<h3>安装步骤</h3>
-				<div class="tabs" role="tablist" aria-label="选择浏览器">
-					<button class="tab" type="button" role="tab" id="tab-chrome" aria-selected="true" aria-controls="steps-chrome">Chrome</button>
-					<button class="tab" type="button" role="tab" id="tab-edge" aria-selected="false" aria-controls="steps-edge" tabindex="-1">Edge</button>
+			<div class="get">
+				<div class="install install-options">
+					<div class="tabs" id="install-tabs" role="tablist" aria-label="安装方式" hidden>
+						<button class="tab" type="button" role="tab" id="install-tab-store" aria-selected="true" aria-controls="install-store">
+							商店安装 <span class="tab-recommendation">推荐</span>
+						</button>
+						<button class="tab" type="button" role="tab" id="install-tab-crx" aria-selected="false" aria-controls="install-crx" tabindex="-1">CRX 下载</button>
+						<button class="tab" type="button" role="tab" id="install-tab-developer" aria-selected="false" aria-controls="install-developer" tabindex="-1">开发者模式</button>
+					</div>
+
+					<section class="install-method" id="install-store" role="tabpanel" aria-labelledby="install-tab-store">
+						<p>通过商店安装后，浏览器会自动更新山竹。</p>
+						<div class="cta"><a class="btn main" href="https://chrome.google.com/webstore/detail/ialdebckpabjpcpjgnbieagibfifhemi">在 Chrome 网上应用店安装</a></div>
+						<p class="install-help">Edge 如提示「允许来自其他应用商店的扩展」，请先允许。</p>
+					</section>
+
+					<section class="install-method" id="install-crx" role="tabpanel" aria-labelledby="install-tab-crx">
+						<p>适用于支持本地 CRX 安装的浏览器，例如 Linux 版 Chrome。Windows 和 macOS 用户建议使用「开发者模式」。</p>
+						<div class="cta"><a class="btn main" href="crx/shanzhu-0.1.6.crx" download>下载 CRX v0.1.6</a></div>
+						<div class="install-help">
+							<p>打开扩展管理页，把 CRX 拖入页面并确认添加。</p>
+							<span class="addr"><span>chrome://extensions/</span><button class="copy" type="button" aria-label="复制 Chrome 扩展管理地址">复制</button></span>
+						</div>
+					</section>
+
+					<section class="install-method" id="install-developer" role="tabpanel" aria-labelledby="install-tab-developer">
+						<p>无法访问商店时，可解压 ZIP 后在 Chrome 或 Edge 中安装。</p>
+						<div class="cta"><a class="btn main" href="download/shanzhu-latest.zip" download>下载 ZIP 安装包</a></div>
+						<ol class="list">
+							<li><div><b>解压 ZIP</b><p>找到包含 manifest.json 的文件夹。</p></div></li>
+							<li><div><b>打开扩展管理页</b><p>把对应地址复制到浏览器地址栏并回车。</p>
+								<span class="addr"><span>chrome://extensions/</span><button class="copy" type="button" aria-label="复制 Chrome 扩展管理地址">复制</button></span>
+								<span class="addr"><span>edge://extensions/</span><button class="copy" type="button" aria-label="复制 Edge 扩展管理地址">复制</button></span>
+							</div></li>
+							<li><div><b>开启开发者模式</b><p>Chrome 点击「加载已解压的扩展程序」，Edge 点击「加载解压缩的扩展」，再选择刚解压的文件夹。</p></div></li>
+						</ol>
+					</section>
+
+					<p class="install-next">安装完成后，打开一个知乎问题，从浏览器工具栏打开山竹侧栏。</p>
 				</div>
-				<ol class="list" id="steps-edge" role="tabpanel" aria-labelledby="tab-edge" hidden>
-					<li><div><b>下载并解压安装包</b><p>得到一个文件夹，里面有 manifest.json。</p></div></li>
-					<li><div><b>打开扩展管理页</b><p>在地址栏输入下面的地址并回车（网页不能直接跳转过去）。</p><span class="addr"><span>edge://extensions</span><button class="copy" type="button">复制</button></span></div></li>
-					<li><div><b>打开左下角的「开发人员模式」</b><p>页面上会出现加载扩展的按钮。</p></div></li>
-					<li><div><b>点击「加载解压缩的扩展」</b><p>选择第 1 步解压出的文件夹，扩展列表里出现山竹就装好了。</p></div></li>
-					<li><div><b>打开一道知乎题</b><p>点工具栏里的山竹图标，或页面上的「打开侧边栏」，再点「分析这道题」。</p></div></li>
-				</ol>
-				<ol class="list" id="steps-chrome" role="tabpanel" aria-labelledby="tab-chrome">
-					<li><div><b>下载并解压安装包</b><p>得到一个文件夹，里面有 manifest.json。</p></div></li>
-					<li><div><b>打开扩展管理页</b><p>在地址栏输入下面的地址并回车（网页不能直接跳转过去）。</p><span class="addr"><span>chrome://extensions</span><button class="copy" type="button">复制</button></span></div></li>
-					<li><div><b>打开右上角的「开发者模式」</b><p>页面上会出现加载扩展的按钮。</p></div></li>
-					<li><div><b>点击「加载已解压的扩展程序」</b><p>选择第 1 步解压出的文件夹，扩展列表里出现山竹就装好了。</p></div></li>
-					<li><div><b>打开一道知乎题</b><p>点工具栏里的山竹图标，或页面上的「打开侧边栏」，再点「分析这道题」。</p></div></li>
-				</ol>
+
+				<div class="box">
+					<h3>使用说明</h3>
+					<dl class="meta">
+						<dt>浏览器</dt><dd>Chrome 或 Edge，142 及以上</dd>
+						<dt>分析服务</dt><dd>默认使用团队部署的服务，不用填密钥。也可以在设置中填写自己的知乎开放平台 Access Secret 和 DeepSeek API Key。</dd>
+						<dt>先别看原文</dt><dd>需要在浏览器里登录知乎</dd>
+						<dt>数据去向</dt><dd>用于分析的回答文字会发给 DeepSeek，或经由团队的分析服务。连接知乎后，你的分析和追问记录保存在团队的服务器上。</dd>
+						<dt>连接知乎</dt><dd>可选，用来保存分析记录和浏览收藏夹</dd>
+					</dl>
+				</div>
 			</div>
 		</div>
 	</section>
@@ -418,17 +437,18 @@
 
 <script>
 {
-	const tabs = [...document.querySelectorAll(".tab")];
-	const show = (name) => {
+	const tabList = document.getElementById("install-tabs");
+	const tabs = [...tabList.querySelectorAll('[role="tab"]')];
+	const select = (active) => {
 		for (const tab of tabs) {
-			const on = tab.id === `tab-${name}`;
+			const on = tab === active;
 			tab.setAttribute("aria-selected", String(on));
 			tab.tabIndex = on ? 0 : -1;
 			document.getElementById(tab.getAttribute("aria-controls")).hidden = !on;
 		}
 	};
 	for (const [index, tab] of tabs.entries()) {
-		tab.addEventListener("click", () => show(tab.id.slice(4)));
+		tab.addEventListener("click", () => select(tab));
 		tab.addEventListener("keydown", (event) => {
 			const targetIndex = {
 				ArrowLeft: (index + tabs.length - 1) % tabs.length,
@@ -439,26 +459,12 @@
 			if (typeof targetIndex !== "number") return;
 			event.preventDefault();
 			const target = tabs[targetIndex];
-			show(target.id.slice(4));
+			select(target);
 			target.focus();
 		});
 	}
-	if (/Edg\//.test(navigator.userAgent)) show("edge");
-
-	// The server keeps download/ on the latest GitHub release and describes it
-	// in latest.json; the plain link above still works without it.
-	fetch("download/latest.json", { cache: "no-store" })
-		.then((res) => (res.ok ? res.json() : Promise.reject()))
-		.then(({ version, file, size, publishedAt }) => {
-			const link = document.getElementById("download-zip");
-			link.href = `download/${encodeURIComponent(file)}`;
-			link.textContent = `下载安装包 v${version}（zip）`;
-			const date = new Date(publishedAt).toLocaleDateString("zh-CN");
-			const mb = (size / 1024 / 1024).toFixed(1);
-			document.getElementById("download-version").textContent =
-				`${version} · ${date} 发布 · ${mb} MB`;
-		})
-		.catch(() => {});
+	select(tabs[0]);
+	tabList.hidden = false;
 
 	for (const copy of document.querySelectorAll(".copy")) {
 		copy.addEventListener("click", async () => {

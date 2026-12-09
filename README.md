@@ -68,7 +68,7 @@ npm run package  # dist/shanzhu-<version>.zip
 1. Bump `version` in `extension/manifest.json` and merge to `main`.
 2. Tag it: `git tag v0.1.3 && git push origin v0.1.3`. The Release workflow checks that the tag matches the manifest, runs the checks and tests, and publishes a GitHub Release with `shanzhu-<version>.zip`.
 3. Within five minutes the server's updater (`deploy/update.mjs`, run by `deploy/shanzhu-update.timer`) picks it up:
-   - The zip goes into the website's `download/` folder, along with `latest.json` and a `shanzhu-latest.zip` link. The homepage reads `latest.json` for the link and version.
+   - The website mirrors the ZIP in `download/` and exposes it through `shanzhu-latest.zip` for Developer Mode. The CRX tab serves a separately signed, versioned package from the website's static files.
    - `package.json`, `package-lock.json`, `server/`, `extension/core/` and `extension/vendor/` are taken from the tag's source, checked, swapped into the backend, and the 宝塔 Node project restarts. If the health check fails, the previous files go back. `.env` and `node_modules` are kept, and dependencies reinstall only when the lockfile changes.
 
 The restarted backend runs in a systemd scope of its own; otherwise systemd would stop it when the updater's run ends.
