@@ -383,7 +383,7 @@
 
 					<section class="install-method" id="install-crx" role="tabpanel" aria-labelledby="install-tab-crx">
 						<p>Linux 版 Chrome 等支持本地 CRX 安装的浏览器可使用此文件。Windows 和 macOS 的 Chrome 用户可通过商店安装，或在「开发者模式」中下载 ZIP 并解压加载。</p>
-						<div class="cta"><a class="btn main" href="crx/shanzhu-0.1.6.bin" download="shanzhu-0.1.6.crx">下载 CRX v0.1.6</a></div>
+						<div class="cta"><a class="btn main" href="crx/shanzhu-0.1.6.crx" download>下载 CRX v0.1.6</a></div>
 						<div class="install-help">
 							<p>打开扩展管理页，把 CRX 拖入页面并确认添加。</p>
 							<span class="addr"><span>chrome://extensions/</span><button class="copy" type="button" aria-label="复制 Chrome 扩展管理地址">复制</button></span>
@@ -392,7 +392,7 @@
 
 					<section class="install-method" id="install-developer" role="tabpanel" aria-labelledby="install-tab-developer">
 						<p>无法访问商店时，可解压 ZIP 后在 Chrome 或 Edge 中安装。</p>
-						<div class="cta"><a class="btn main" href="download/shanzhu-latest.zip" download>下载 ZIP 安装包</a></div>
+						<div class="cta"><a class="btn main" id="download-zip" href="download/shanzhu-latest.zip" download>下载 ZIP 安装包</a></div>
 						<ol class="list">
 							<li><div><b>解压 ZIP</b><p>找到包含 manifest.json 的文件夹。</p></div></li>
 							<li><div><b>打开扩展管理页</b><p>把对应地址复制到浏览器地址栏并回车。</p>
@@ -466,7 +466,35 @@
 	select(tabs[0]);
 	tabList.hidden = false;
 
-	for (const copy of document.querySelectorAll(".copy")) {
+	{
+	const zipLink = document.getElementById("download-zip");
+	const waitForVersion = async (event) => {
+		event.preventDefault();
+		await zipReady;
+		zipLink.click();
+	};
+	// A click during loading should still use the versioned file.
+	zipLink.addEventListener("click", waitForVersion);
+	const zipReady = fetch("download/latest.json", {
+		cache: "no-store",
+		signal: AbortSignal.timeout(5000),
+	})
+		.then(async (response) => {
+			if (!response.ok) throw new Error(`HTTP ${response.status}`);
+			const { file } = await response.json();
+			const release = typeof file === "string" && /^shanzhu-(\d[\w.-]*)\.zip$/.exec(file);
+			if (!release) throw new Error("Invalid ZIP filename in latest.json");
+			zipLink.href = `download/${file}`;
+			zipLink.textContent = `下载 ZIP v${release[1]}`;
+		})
+		.catch((error) => {
+			console.error("Failed to load the ZIP release", error);
+			zipLink.textContent = "下载最新版 ZIP";
+		})
+		.finally(() => zipLink.removeEventListener("click", waitForVersion));
+}
+
+for (const copy of document.querySelectorAll(".copy")) {
 		copy.addEventListener("click", async () => {
 			const addr = copy.previousElementSibling;
 			try {
